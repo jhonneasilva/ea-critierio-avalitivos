@@ -1,0 +1,13 @@
+{
+  "name": "criterios-avaliativos",
+  "version": "1.0.0",
+  "description": "Sistema de Critérios Avaliativos e Cronograma das Atividades - Colégio Adventista de Guarujá",
+  "type": "module",
+  "main": "server.mjs",
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

@@ -1,0 +1,863 @@
+/* ==========================================================================
+   DESIGN SYSTEM OFICIAL — PÁGINAS 1 e 2 (CRITÉRIOS AVALIATIVOS E CRONOGRAMA)
+   Colégio Adventista de Guarujá — Fidelidade exata ao PDF A4 (210mm x 297mm)
+   ========================================================================== */
+
+.pdf-sheet-wrapper {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  overflow-x: auto;
+  padding: 12px 4px 28px;
+  gap: 20px;
+}
+
+.pdf-pages-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 22px;
+}
+
+.pdf-page-a4 {
+  width: 210mm;
+  min-height: 297mm;
+  height: 297mm;
+  background: #ffffff;
+  color: #111111;
+  font-family: Arial, Helvetica, sans-serif;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  box-shadow: 0 10px 34px rgba(9, 29, 77, 0.18), 0 2px 8px rgba(0, 0, 0, 0.08);
+  position: relative;
+  overflow: hidden;
+  box-sizing: border-box;
+  flex-shrink: 0;
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+}
+
+.pdf-page-a4 * {
+  box-sizing: border-box;
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+}
+
+/* --- CABEÇALHO INSTITUCIONAL --- */
+.pdf-header {
+  width: 100%;
+  height: 35mm;
+  background:
+    radial-gradient(ellipse at 72% 18%, rgba(255, 255, 255, 0.34) 0%, rgba(126, 173, 224, 0.14) 26%, rgba(8, 27, 75, 0) 58%),
+    linear-gradient(122deg, #071842 0%, #0d255b 38%, #1d3c78 58%, #0d2357 78%, #071944 100%);
+  position: relative;
+  overflow: hidden;
+  flex-shrink: 0;
+  color: #ffffff;
+}
+
+.pdf-header-custom,
+.pdf-footer-custom {
+  padding: 0;
+  background: #081b4b;
+}
+
+.pdf-banner-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.pdf-header-glow {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(112deg, transparent 0%, transparent 45%, rgba(255, 255, 255, 0.06) 45.2%, rgba(255, 255, 255, 0.02) 62%, transparent 62.2%),
+    linear-gradient(66deg, rgba(24, 181, 232, 0.09) 0%, transparent 45%);
+  pointer-events: none;
+}
+
+.pdf-header-inner {
+  position: relative;
+  z-index: 2;
+  height: 100%;
+  padding: 4.5mm 9mm 4mm 6mm;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.pdf-header-left {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: 100%;
+  gap: 2mm;
+}
+
+.pdf-ea-brand-row {
+  display: flex;
+  align-items: center;
+  gap: 4.2mm;
+}
+
+.pdf-ea-logo-group {
+  display: flex;
+  align-items: center;
+  gap: 2.8mm;
+}
+
+.pdf-ea-title {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.05;
+  font-size: 13.5pt;
+  font-weight: 700;
+  letter-spacing: -0.2px;
+  color: #ffffff;
+}
+
+.pdf-ea-divider {
+  width: 1px;
+  height: 11mm;
+  background: rgba(255, 255, 255, 0.45);
+}
+
+.pdf-ea-assoc {
+  display: flex;
+  flex-direction: column;
+  font-size: 6.4pt;
+  line-height: 1.32;
+  letter-spacing: 1.8px;
+  color: #b8c6de;
+  font-weight: 600;
+}
+
+.pdf-ea-hashtag {
+  font-size: 13pt;
+  letter-spacing: -0.3px;
+  color: #dce5f4;
+  margin-top: 1mm;
+}
+
+.pdf-ea-hashtag strong {
+  font-weight: 800;
+  color: #eef3fb;
+}
+
+.pdf-ea-hashtag span {
+  font-style: italic;
+  font-weight: 400;
+  margin-left: 1px;
+}
+
+.pdf-header-right {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+/* --- CORPO DA PÁGINA 1 --- */
+.pdf-body {
+  flex: 1;
+  padding: 9mm 14mm 6mm 14mm;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+
+.pdf-title-block {
+  text-align: center;
+  margin-bottom: 12mm;
+}
+
+.pdf-main-title {
+  margin: 0 0 2.5mm 0;
+  font-size: 15.8pt;
+  line-height: 1.2;
+  font-weight: 700;
+  color: #1f4e79;
+  text-transform: uppercase;
+  letter-spacing: 0.1px;
+}
+
+.pdf-sub-title {
+  margin: 0 0 2.6mm 0;
+  font-size: 15.2pt;
+  line-height: 1.2;
+  font-weight: 700;
+  color: #1f4e79;
+  text-transform: uppercase;
+}
+
+.pdf-notice-line {
+  margin: 0;
+  font-size: 9.2pt;
+  line-height: 1.3;
+  font-weight: 700;
+  color: #000000;
+}
+
+.pdf-highlight-yellow {
+  background-color: #ffff00;
+  color: #000000;
+  padding: 1px 4px;
+  display: inline;
+  box-decoration-break: clone;
+}
+
+.pdf-highlight-yellow-inline {
+  background-color: #ffff00;
+  color: #111111;
+  padding: 0 2px;
+}
+
+/* --- CALENDÁRIOS MENSAIS (PÁGINA 1) --- */
+.pdf-calendars-section {
+  margin-bottom: 2.5mm;
+}
+
+.pdf-calendars-grid {
+  display: grid;
+  gap: 3.6mm;
+  align-items: start;
+}
+
+.pdf-calendars-grid.pdf-cols-1 {
+  grid-template-columns: 1fr;
+  max-width: 65mm;
+  margin: 0 auto;
+}
+
+.pdf-calendars-grid.pdf-cols-2 {
+  grid-template-columns: repeat(2, 1fr);
+  max-width: 130mm;
+  margin: 0 auto;
+}
+
+.pdf-calendars-grid.pdf-cols-3 {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.pdf-calendars-grid.pdf-cols-4 {
+  grid-template-columns: repeat(4, 1fr);
+  gap: 2.2mm;
+}
+
+.pdf-cal-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  border: 1px solid #222222;
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+.pdf-cal-table th,
+.pdf-cal-table td {
+  border: 1px solid #222222;
+  text-align: center;
+  vertical-align: middle;
+  padding: 0;
+}
+
+.pdf-cal-month-title {
+  background-color: #cfe2f3;
+  color: #000000;
+  font-size: 8.6pt;
+  font-weight: 700;
+  height: 6mm;
+  letter-spacing: 0.2px;
+}
+
+.pdf-cal-weekday {
+  background-color: #d9d9d9;
+  color: #000000;
+  font-size: 8.4pt;
+  font-weight: 700;
+  height: 5.8mm;
+}
+
+.pdf-cal-day {
+  background-color: #e8ecef;
+  color: #000000;
+  font-size: 8.4pt;
+  font-weight: 700;
+  height: 5.8mm;
+  line-height: 1;
+}
+
+.pdf-cal-empty {
+  background-color: #ffffff;
+  height: 5.8mm;
+}
+
+.pdf-cols-4 .pdf-cal-month-title {
+  font-size: 7.4pt;
+}
+
+.pdf-cols-4 .pdf-cal-weekday,
+.pdf-cols-4 .pdf-cal-day {
+  font-size: 7.5pt;
+  height: 5.4mm;
+}
+
+.pdf-page-interactive .pdf-cal-clickable {
+  cursor: pointer;
+  transition: transform 0.08s ease, box-shadow 0.08s ease;
+}
+
+.pdf-page-interactive .pdf-cal-clickable:hover {
+  outline: 2px solid #0b2256;
+  outline-offset: -2px;
+  position: relative;
+  z-index: 3;
+}
+
+/* --- TABELA DE LEGENDAS E MARCA D'ÁGUA --- */
+.pdf-legend-section {
+  position: relative;
+  margin-top: 2mm;
+  margin-bottom: 18mm;
+  padding-left: 11mm;
+  padding-right: 9mm;
+  min-height: 56mm;
+}
+
+.pdf-watermark-layer {
+  position: absolute;
+  left: 50%;
+  top: 26mm;
+  transform: translateX(-50%);
+  width: 66mm;
+  height: 66mm;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.14;
+}
+
+.pdf-watermark-svg,
+.pdf-watermark-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.pdf-legend-table {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  border-collapse: collapse;
+  border: 1px solid #333333;
+  background: rgba(255, 255, 255, 0.72);
+}
+
+.pdf-legend-table th,
+.pdf-legend-table td {
+  border: 1px solid #333333;
+  padding: 1.15mm 2.4mm;
+  vertical-align: middle;
+}
+
+.pdf-legend-header {
+  text-align: left;
+  font-size: 9.8pt;
+  font-weight: 700;
+  color: #1f4e79;
+  background: rgba(255, 255, 255, 0.85);
+}
+
+.pdf-legend-swatch {
+  width: 21mm;
+  height: 5.8mm;
+  padding: 0 !important;
+}
+
+.pdf-legend-label {
+  text-align: left;
+  font-size: 9.6pt;
+  font-weight: 700;
+  color: #1f4e79;
+  background: rgba(255, 255, 255, 0.65);
+}
+
+.pdf-message-section {
+  position: relative;
+  z-index: 1;
+  padding: 0 7mm;
+  margin-top: auto;
+  margin-bottom: 14mm;
+}
+
+.pdf-family-message {
+  margin: 0;
+  font-size: 10.6pt;
+  line-height: 1.48;
+  color: #111111;
+  text-align: justify;
+  font-weight: 400;
+}
+
+/* ==========================================================================
+   PÁGINA 2 — CALENDÁRIOS ORGANIZACIONAIS (AV.1, AV.2, REC.) & ORIENTAÇÕES
+   ========================================================================== */
+.pdf-body-p2 {
+  padding: 8.5mm 10mm 7mm 10mm;
+  display: flex;
+  flex-direction: column;
+  gap: 8mm;
+}
+
+.pdf-org-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  border: 1px solid #000000;
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+.pdf-org-table th,
+.pdf-org-table td {
+  border: 1px solid #000000;
+  text-align: center;
+  vertical-align: middle;
+}
+
+.pdf-org-banner {
+  background-color: #0070c0;
+  color: #ffffff;
+  font-size: 11.4pt;
+  font-weight: 700;
+  padding: 1.8mm 2mm;
+  letter-spacing: 0.1px;
+}
+
+.pdf-org-dates-cell {
+  background-color: #ffffff;
+  color: #000000;
+  font-size: 9.2pt;
+  font-weight: 700;
+  padding: 1.8mm 1.5mm;
+  line-height: 1.25;
+  min-height: 7.5mm;
+  word-wrap: break-word;
+}
+
+.pdf-org-single-row {
+  height: 7.2mm;
+}
+
+.pdf-org-entry-block + .pdf-org-entry-block {
+  margin-top: 2.2mm;
+}
+
+.pdf-org-series {
+  font-weight: 700;
+  color: #000000;
+}
+
+.pdf-org-date {
+  font-weight: 700;
+  color: #000000;
+}
+
+.pdf-org-subject-cell {
+  background-color: #ffff00;
+  color: #000000;
+  font-size: 9.8pt;
+  font-weight: 700;
+  padding: 1.7mm 1.5mm;
+  line-height: 1.2;
+}
+
+.pdf-org-compact .pdf-org-dates-cell,
+.pdf-org-compact .pdf-org-subject-cell {
+  font-size: 8.1pt;
+  padding: 1.3mm 1mm;
+}
+
+/* Bloco de Orientações da Página 2 */
+.pdf-orientations-block {
+  padding: 2mm 11mm 0 11mm;
+  display: flex;
+  flex-direction: column;
+  gap: 5.5mm;
+}
+
+.pdf-orientation-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2.6mm;
+}
+
+.pdf-orientation-title {
+  margin: 0;
+  font-size: 10.6pt;
+  font-weight: 700;
+  color: #000000;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.pdf-orientation-text {
+  margin: 0;
+  font-size: 9.8pt;
+  line-height: 1.44;
+  color: #111111;
+  text-align: justify;
+  font-weight: 400;
+}
+
+.pdf-orientation-list-intro {
+  margin-bottom: -1mm;
+}
+
+.pdf-orientation-bullets {
+  margin: 0;
+  padding-left: 10mm;
+  font-size: 9.8pt;
+  line-height: 1.44;
+  color: #111111;
+}
+
+.pdf-orientation-bullets li {
+  margin-bottom: 0.6mm;
+}
+
+/* ==========================================================================
+   PÁGINAS 3+ — QUADRO DE CRITÉRIOS AVALIATIVOS POR DISCIPLINA
+   Fidelidade exata ao PDF: #0070C0, #FFC000, #8EAADB e texto vertical -90°
+   ========================================================================== */
+.pdf-page-discipline {
+  height: auto;
+  min-height: 297mm;
+  overflow: visible;
+}
+
+.pdf-body-disc {
+  padding: 6.5mm 6mm 6.5mm 6mm;
+  display: flex;
+  flex-direction: column;
+}
+
+.pdf-disc-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  border: 1px solid #000000;
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+.pdf-disc-table col.col-vlabel {
+  width: 4.6%;
+}
+
+.pdf-disc-table col.col-date {
+  width: 11.4%;
+}
+
+.pdf-disc-table col.col-val {
+  width: 7.4%;
+}
+
+.pdf-disc-table col.col-content {
+  width: 32.6%;
+}
+
+.pdf-disc-table col.col-criteria {
+  width: 44%;
+}
+
+.pdf-disc-table th,
+.pdf-disc-table td {
+  border: 1px solid #000000;
+  vertical-align: middle;
+}
+
+.pdf-disc-title-banner {
+  background-color: #0070c0;
+  color: #ffffff;
+  font-size: 16pt;
+  font-weight: 700;
+  text-align: center;
+  padding: 2mm 3mm;
+  letter-spacing: 0.3px;
+  text-transform: uppercase;
+}
+
+.pdf-disc-col-header {
+  background-color: #ffc000;
+  color: #1f4e79;
+  font-size: 9pt;
+  font-weight: 700;
+  text-align: center;
+  padding: 1.2mm 1.5mm;
+  text-transform: uppercase;
+  line-height: 1.15;
+}
+
+.pdf-disc-vlabel-cell {
+  background-color: #0070c0;
+  color: #ffffff;
+  text-align: center;
+  vertical-align: middle;
+  padding: 2mm 0.5mm;
+}
+
+.pdf-disc-vlabel {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  display: inline-block;
+  font-size: 11.5pt;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  white-space: nowrap;
+  color: #ffffff;
+  line-height: 1;
+}
+
+.pdf-disc-date-cell,
+.pdf-disc-val-cell {
+  background-color: #8eaadb;
+  color: #000000;
+  font-size: 8.5pt;
+  font-weight: 700;
+  text-align: center;
+  padding: 1.8mm 1.2mm;
+  line-height: 1.28;
+  word-wrap: break-word;
+}
+
+.pdf-disc-content-cell {
+  background-color: #8eaadb;
+  color: #000000;
+  font-size: 8.4pt;
+  font-weight: 700;
+  text-align: left;
+  padding: 2mm 2.2mm;
+  line-height: 1.32;
+  word-wrap: break-word;
+}
+
+.pdf-disc-criteria-cell {
+  background-color: #8eaadb;
+  color: #000000;
+  font-size: 8.2pt;
+  font-weight: 700;
+  text-align: justify;
+  vertical-align: top;
+  padding: 2mm 2.2mm;
+  line-height: 1.32;
+  word-wrap: break-word;
+}
+
+.pdf-crit-line {
+  margin: 0;
+}
+
+.pdf-crit-spacer {
+  height: 2.2mm;
+}
+
+.pdf-crit-numbered {
+  padding-left: 5.5mm;
+  text-indent: -3.5mm;
+  margin-top: 0.6mm;
+}
+
+.pdf-crit-bullet {
+  padding-left: 6.5mm;
+  text-indent: -3mm;
+  margin-top: 0.5mm;
+}
+
+.pdf-disc-empty-row {
+  background-color: #8eaadb;
+  color: #1f3352;
+  text-align: center;
+  padding: 6mm;
+  font-size: 9pt;
+  font-style: italic;
+}
+
+.pdf-disc-rec-row td {
+  background-color: #0070c0;
+  color: #ffffff;
+  font-size: 9.2pt;
+  font-weight: 700;
+  text-align: center;
+  padding: 1.4mm 2mm;
+  text-transform: uppercase;
+}
+
+/* --- RODAPÉ INSTITUCIONAL --- */
+.pdf-footer {
+  width: 100%;
+  height: 34mm;
+  background:
+    radial-gradient(ellipse at 78% 45%, rgba(255, 255, 255, 0.25) 0%, rgba(126, 173, 224, 0.12) 28%, rgba(8, 27, 75, 0) 60%),
+    linear-gradient(128deg, #07163b 0%, #0d2458 46%, #183772 70%, #091d4d 100%);
+  position: relative;
+  overflow: hidden;
+  flex-shrink: 0;
+  color: #ffffff;
+}
+
+.pdf-footer-glow {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 0%, transparent 56%, rgba(255, 255, 255, 0.05) 56.2%, transparent 74%);
+  pointer-events: none;
+}
+
+.pdf-footer-inner {
+  position: relative;
+  z-index: 2;
+  height: 100%;
+  padding: 3.2mm 8mm 3mm 4mm;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4mm;
+}
+
+.pdf-footer-left {
+  flex: 1;
+  min-width: 0;
+}
+
+.pdf-footer-school {
+  font-size: 12.8pt;
+  font-weight: 700;
+  color: #ffffff;
+  line-height: 1.15;
+  margin-bottom: 1.4mm;
+}
+
+.pdf-footer-rule {
+  width: 114mm;
+  max-width: 100%;
+  height: 1.4px;
+  background: #ffd200;
+  margin-bottom: 2mm;
+}
+
+.pdf-footer-contacts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1.1mm;
+}
+
+.pdf-footer-contacts li {
+  display: flex;
+  align-items: center;
+  gap: 1.8mm;
+  font-size: 8.6pt;
+  line-height: 1.15;
+  color: #e8effa;
+  letter-spacing: 0.2px;
+}
+
+.pdf-contact-icon {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: #ffd200;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.pdf-footer-right {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+/* ==========================================================================
+   IMPRESSÃO / EXPORTAÇÃO PDF A4 EXATO (MULTI-PÁGINA)
+   ========================================================================== */
+@page {
+  size: A4 portrait;
+  margin: 0;
+}
+
+@media print {
+  html,
+  body {
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    width: 210mm !important;
+  }
+
+  .no-print,
+  .app-topbar,
+  .editor-topbar,
+  .editor-sidebar,
+  .teacher-list-pane,
+  .teacher-av1-panel,
+  .toast-container,
+  .modal-backdrop {
+    display: none !important;
+  }
+
+  .app-shell,
+  .app-main,
+  .page-container,
+  .editor-layout,
+  .teacher-layout,
+  .teacher-split-layout,
+  .editor-preview-pane,
+  .pdf-sheet-wrapper,
+  .pdf-pages-stack {
+    display: block !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 210mm !important;
+    max-width: 210mm !important;
+    max-height: none !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    box-shadow: none !important;
+    border: none !important;
+  }
+
+  .pdf-page-a4 {
+    width: 210mm !important;
+    min-height: 297mm !important;
+    margin: 0 !important;
+    zoom: 1 !important;
+    box-shadow: none !important;
+  }
+
+  .pdf-page-a4:not(.pdf-page-discipline) {
+    height: 297mm !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .pdf-page-discipline {
+    height: auto !important;
+    min-height: 297mm !important;
+  }
+
+  .pdf-page-a4:not(:last-child) {
+    break-after: page;
+    page-break-after: always;
+  }
+
+  .pdf-page-interactive .pdf-cal-clickable:hover {
+    outline: none !important;
+  }
+}
