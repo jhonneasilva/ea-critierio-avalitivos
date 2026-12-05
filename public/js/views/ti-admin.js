@@ -194,6 +194,17 @@ export function renderAdminView(
 
   // Modal de edição de usuário (TI)
   let editingUser = null;
+  let storageMode = '';
+
+  async function loadHealth() {
+    try {
+      const h = await api.health();
+      storageMode = h.storage || '';
+      render();
+    } catch {
+      // ignora
+    }
+  }
 
   async function loadUsers() {
     loadingUsers = true;
@@ -257,6 +268,24 @@ export function renderAdminView(
               }
             </p>
           </div>
+          ${
+            isTI
+              ? `
+            <div class="header-actions-group">
+              ${
+                storageMode === 'postgres'
+                  ? `<span class="badge badge-success">Banco: PostgreSQL (Nuvem)</span>`
+                  : storageMode === 'local-json'
+                    ? `<span class="badge badge-warning">Banco: Local (db.json)</span>`
+                    : ''
+              }
+              <button type="button" class="btn btn-outline btn-sm" id="btn-download-backup">
+                Baixar Backup (.json)
+              </button>
+            </div>
+          `
+              : ''
+          }
         </div>
 
         <div class="tabs-bar">
@@ -294,6 +323,24 @@ export function renderAdminView(
         ${editingUser ? renderEditUserModal(editingUser) : ''}
       </div>
     `;
+
+    container.querySelector('#btn-download-backup')?.addEventListener('click', async () => {
+      try {
+        const res = await api.getBackup();
+        const blob = new Blob([JSON.stringify(res, null, 2)], {
+          type: 'application/json;charset=utf-8',
+        });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `backup-criterios-avaliativos-${new Date().toISOString().slice(0, 10)}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('Backup baixado com sucesso!', 'success');
+      } catch (err) {
+        showToast(err.message || 'Erro ao gerar backup.', 'error');
+      }
+    });
 
     container.querySelectorAll('.tab-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -1315,4 +1362,5 @@ export function renderAdminView(
   }
 
   loadUsers();
+  loadHealth();
 }

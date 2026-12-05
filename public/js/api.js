@@ -30,6 +30,8 @@ async function request(path, options = {}) {
 }
 
 export const api = {
+  health: () => request('/api/health'),
+  getBackup: () => request('/api/admin/backup'),
   login: (login, password) =>
     request('/api/auth/login', { method: 'POST', body: { login, password } }),
   logout: () => request('/api/auth/logout', { method: 'POST' }),

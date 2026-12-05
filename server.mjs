@@ -3,12 +3,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { createDatabaseManager } from './db.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const PORT = Number(process.env.PORT || 3000);
-const DATA_DIR = path.join(__dirname, 'data');
+const HOST = process.env.HOST || '0.0.0.0';
+const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_PATH = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
 
@@ -349,14 +351,10 @@ function ensureMigrations(db) {
   return changed;
 }
 
-function ensureDb() {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-  }
-  if (!fs.existsSync(DB_PATH)) {
-    const defaultPassword = 'Cag@2026';
-    const now = new Date().toISOString();
-    const initialDb = {
+function createInitialDb() {
+  const defaultPassword = 'Cag@2026';
+  const now = new Date().toISOString();
+  return {
       sessionSecret: crypto.randomBytes(32).toString('hex'),
       holidaysCache: {},
       schoolRecesses: {
@@ -474,27 +472,20 @@ function ensureDb() {
         },
       ],
     };
-    saveDb(initialDb);
-  }
 }
 
+const dbManager = createDatabaseManager({
+  dataDir: DATA_DIR,
+  createInitialDb,
+  runMigrations: ensureMigrations,
+});
+
 function readDb() {
-  ensureDb();
-  const raw = fs.readFileSync(DB_PATH, 'utf-8');
-  const db = JSON.parse(raw);
-  if (ensureMigrations(db)) {
-    saveDb(db);
-  }
-  return db;
+  return dbManager.getDb();
 }
 
 function saveDb(db) {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-  }
-  const tmpPath = `${DB_PATH}.tmp`;
-  fs.writeFileSync(tmpPath, JSON.stringify(db, null, 2), 'utf-8');
-  fs.renameSync(tmpPath, DB_PATH);
+  return dbManager.saveDb(db);
 }
 
 // --- MOTOR DE FERIADOS (ONLINE BRASILAPI + CACHE + FALLBACK + SP/GUARUJÁ) ---
@@ -924,6 +915,14 @@ function serveStatic(req, res, pathname) {
 async function handleApi(req, res, urlObj) {
   const pathname = urlObj.pathname;
   const method = req.method;
+
+  if (pathname === '/api/health' && method === 'GET') {
+    return sendJson(res, 200, {
+      ok: true,
+      storage: dbManager.getStorageMode(),
+    });
+  }
+
   const db = readDb();
 
   // --- AUTH ---
@@ -945,7 +944,8 @@ async function handleApi(req, res, urlObj) {
     }
 
     const token = signSession(user.id, db.sessionSecret);
-    const cookie = `cag_session=${encodeURIComponent(token)}; HttpOnly; Path=/; SameSite=Lax; Max-Age=${60 * 60 * 12}`;
+    const isHttps = req.headers['x-forwarded-proto'] === 'https';
+    const cookie = `cag_session=${encodeURIComponent(token)}; HttpOnly; Path=/; SameSite=Lax${isHttps ? '; Secure' : ''}; Max-Age=${60 * 60 * 12}`;
     return sendJson(
       res,
       200,
@@ -955,11 +955,12 @@ async function handleApi(req, res, urlObj) {
   }
 
   if (pathname === '/api/auth/logout' && method === 'POST') {
+    const isHttps = req.headers['x-forwarded-proto'] === 'https';
     return sendJson(
       res,
       200,
       { ok: true },
-      { 'Set-Cookie': 'cag_session=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0' }
+      { 'Set-Cookie': `cag_session=; HttpOnly; Path=/; SameSite=Lax${isHttps ? '; Secure' : ''}; Max-Age=0` }
     );
   }
 
@@ -1053,6 +1054,18 @@ async function handleApi(req, res, urlObj) {
     saveDb(db);
     const refreshed = await fetchHolidaysForYear(Number(year), db, false);
     return sendJson(res, 200, refreshed);
+  }
+
+  if (pathname === '/api/admin/backup' && method === 'GET') {
+    if (currentUser.role !== 'ti') {
+      return sendJson(res, 403, { error: 'Apenas o Suporte TI pode exportar backup completo.' });
+    }
+    const { sessionSecret, ...safeBackup } = db;
+    return sendJson(res, 200, {
+      exportedAt: new Date().toISOString(),
+      storage: dbManager.getStorageMode(),
+      data: safeBackup,
+    });
   }
 
   // --- SETTINGS ---
@@ -1778,7 +1791,9 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-ensureDb();
-server.listen(PORT, '127.0.0.1', () => {
-  console.log(`Sistema Critérios Avaliativos rodando em http://localhost:${PORT}`);
+await dbManager.init();
+server.listen(PORT, HOST, () => {
+  console.log(
+    `Sistema Critérios Avaliativos rodando em http://${HOST}:${PORT} [storage: ${dbManager.getStorageMode()}]`
+  );
 });
