@@ -281,6 +281,130 @@ function normalizeTeacherType(val, role) {
   return 'regente';
 }
 
+function levelFromClassCode(code) {
+  const c = String(code || '').toUpperCase();
+  if (/^EFUND0[1-5]/.test(c)) return 'Ensino Fundamental - 1º a 5º Anos';
+  if (/^EFUND0[6-9]/.test(c)) return 'Ensino Fundamental - 6º a 9º Anos';
+  if (/^EMED0[1-3]/.test(c)) return 'Ensino Médio - 1ª a 3ª Séries';
+  return 'Ensino Fundamental - 1º a 5º Anos';
+}
+
+function shortLevelFromClassCode(code) {
+  const c = String(code || '').toUpperCase();
+  if (/^EFUND0[1-5]/.test(c)) return 'Ensino Fundamental I';
+  if (/^EFUND0[6-9]/.test(c)) return 'Ensino Fundamental II';
+  if (/^EMED0[1-3]/.test(c)) return 'Ensino Médio';
+  return 'Ensino Fundamental I';
+}
+
+function splitFullName(fullName) {
+  const parts = String(fullName || '').trim().split(/\s+/).filter(Boolean);
+  if (parts.length <= 1) return { firstName: parts[0] || '', lastName: '' };
+  return { firstName: parts[0], lastName: parts.slice(1).join(' ') };
+}
+
+function buildDefaultFunctionsForUser(u, unitName = 'Colégio Adventista de Guarujá') {
+  if (u.role === 'ti') {
+    return [
+      {
+        id: createId('fn'),
+        unit: unitName,
+        roleLabel: 'Suporte TI - Administrador Geral',
+        level: 'Administração',
+        active: true,
+        authorized: true,
+      },
+    ];
+  }
+  if (u.role === 'coordenacao') {
+    return [
+      {
+        id: createId('fn'),
+        unit: unitName,
+        roleLabel: 'Coordenação Pedagógica',
+        level: 'Coordenação',
+        active: true,
+        authorized: true,
+      },
+    ];
+  }
+  const codes = expandClassCodes(u.classes || []);
+  const levels = [...new Set(codes.map(shortLevelFromClassCode))];
+  if (levels.length === 0) {
+    levels.push(u.teacherType === 'especialista' ? 'Ensino Fundamental II' : 'Ensino Fundamental I');
+  }
+  const typeTag = u.teacherType === 'especialista' ? 'Especialista' : 'Regente';
+  return levels.map((lvl) => ({
+    id: createId('fn'),
+    unit: unitName,
+    roleLabel: `Professor(a) ${typeTag} - (${lvl})`,
+    level: lvl,
+    active: true,
+    authorized: true,
+  }));
+}
+
+function buildDefaultAssignmentsForUser(u, unitName = 'Colégio Adventista de Guarujá') {
+  if (u.role !== 'professor') return [];
+  const codes = expandClassCodes(u.classes || []).filter((c) => c !== '*');
+  const subjs =
+    u.teacherType === 'regente'
+      ? ['Regente (Port, Geo, Hist, Ciên, Mat, Ens. Rel.)']
+      : (u.subjects || []).length > 0
+        ? u.subjects
+        : ['Geral'];
+  const year = new Date().getFullYear();
+  const list = [];
+  for (const code of codes) {
+    for (const subj of subjs) {
+      list.push({
+        id: createId('asg'),
+        year,
+        unit: unitName,
+        level: levelFromClassCode(code),
+        classCode: code,
+        subject: subj,
+        active: true,
+      });
+    }
+  }
+  return list;
+}
+
+function syncClassesAndSubjectsFromAssignments(user) {
+  if (user.role !== 'professor' || !Array.isArray(user.assignments)) return;
+  const activeAsgs = user.assignments.filter((a) => a && a.active !== false);
+  const classCodes = [...new Set(activeAsgs.flatMap((a) => expandClassCodes(a.classCode)))];
+  user.classes = classCodes;
+
+  if (user.teacherType === 'regente') {
+    const extra = activeAsgs
+      .map((a) => a.subject)
+      .filter(
+        (s) =>
+          s &&
+          !s.toLowerCase().startsWith('regente') &&
+          !SPECIALIST_ONLY_FUND1.map(normalizeText).includes(normalizeText(s))
+      );
+    const merged = [...REGENTE_ALL_SUBJECTS];
+    for (const s of extra) {
+      if (!merged.some((m) => normalizeText(m) === normalizeText(s))) merged.push(s);
+    }
+    user.subjects = merged;
+  } else {
+    const specSubjs = [
+      ...new Set(
+        activeAsgs
+          .map((a) => String(a.subject || '').trim())
+          .filter((s) => s && !s.toLowerCase().startsWith('regente'))
+      ),
+    ];
+    if (specSubjs.length > 0) {
+      user.subjects = specSubjs;
+    }
+  }
+}
+
 function ensureMigrations(db) {
   let changed = false;
   if (!db.holidaysCache || typeof db.holidaysCache !== 'object') {
@@ -293,6 +417,7 @@ function ensureMigrations(db) {
     };
     changed = true;
   }
+  const schoolName = db.settings?.schoolName || 'Colégio Adventista de Guarujá';
   for (const u of db.users || []) {
     if (u.role === 'professor' && !u.teacherType) {
       u.teacherType = 'regente';
@@ -307,6 +432,40 @@ function ensureMigrations(db) {
         u.subjects = [...currentSubjs, ...missingRegente];
         changed = true;
       }
+    }
+    if (u.firstName === undefined) {
+      const { firstName, lastName } = splitFullName(u.name);
+      u.firstName = firstName;
+      u.lastName = lastName;
+      changed = true;
+    }
+    if (u.email === undefined) {
+      u.email = '';
+      changed = true;
+    }
+    if (u.cpf === undefined) {
+      u.cpf = '';
+      changed = true;
+    }
+    if (u.birthDate === undefined) {
+      u.birthDate = '';
+      changed = true;
+    }
+    if (u.phone === undefined) {
+      u.phone = '';
+      changed = true;
+    }
+    if (!u.entity) {
+      u.entity = schoolName;
+      changed = true;
+    }
+    if (!Array.isArray(u.functions)) {
+      u.functions = buildDefaultFunctionsForUser(u, u.entity);
+      changed = true;
+    }
+    if (!Array.isArray(u.assignments)) {
+      u.assignments = buildDefaultAssignmentsForUser(u, u.entity);
+      changed = true;
     }
   }
   if (!(db.users || []).some((u) => u.login === 'prof.historia')) {
@@ -694,16 +853,26 @@ function getAuthenticatedUser(req, db) {
 }
 
 function sanitizeUser(u) {
+  const { firstName, lastName } = splitFullName(u.name);
   return {
     id: u.id,
     name: u.name,
+    firstName: u.firstName !== undefined ? u.firstName : firstName,
+    lastName: u.lastName !== undefined ? u.lastName : lastName,
     login: u.login,
+    email: u.email || '',
+    cpf: u.cpf || '',
+    birthDate: u.birthDate || '',
+    phone: u.phone || '',
+    entity: u.entity || 'Colégio Adventista de Guarujá',
     role: u.role,
     teacherType: u.teacherType || (u.role === 'professor' ? 'regente' : null),
     mustChangePassword: Boolean(u.mustChangePassword),
     active: Boolean(u.active),
     subjects: u.subjects || [],
     classes: u.classes || [],
+    functions: Array.isArray(u.functions) ? u.functions : [],
+    assignments: Array.isArray(u.assignments) ? u.assignments : [],
     createdAt: u.createdAt,
     updatedAt: u.updatedAt,
   };
@@ -1158,7 +1327,9 @@ async function handleApi(req, res, urlObj) {
       });
     }
     const body = await readJsonBody(req);
-    const name = String(body.name || '').trim();
+    const firstName = String(body.firstName || '').trim();
+    const lastName = String(body.lastName || '').trim();
+    const name = String(body.name || `${firstName} ${lastName}`).trim();
     const login = normalizeLogin(body.login);
     const role = ['ti', 'coordenacao', 'professor'].includes(body.role)
       ? body.role
@@ -1167,7 +1338,7 @@ async function handleApi(req, res, urlObj) {
     const rawPassword = String(body.password || '').trim() || db.settings.defaultPassword;
 
     if (!name || !login) {
-      return sendJson(res, 400, { error: 'Nome e login são obrigatórios.' });
+      return sendJson(res, 400, { error: 'Nome e username (login) são obrigatórios.' });
     }
     if (db.users.some((u) => normalizeLogin(u.login) === login)) {
       return sendJson(res, 409, { error: `Já existe um usuário com o login "${login}".` });
@@ -1192,20 +1363,40 @@ async function handleApi(req, res, urlObj) {
         ? body.mustChangePassword !== false
         : Boolean(body.mustChangePassword);
 
+    const parsedSplit = splitFullName(name);
+    const entity = String(body.entity || db.settings.schoolName || 'Colégio Adventista de Guarujá').trim();
     const newUser = {
       id: createId('usr'),
       name,
+      firstName: firstName || parsedSplit.firstName,
+      lastName: lastName || parsedSplit.lastName,
       login,
+      email: String(body.email || '').trim(),
+      cpf: String(body.cpf || '').trim(),
+      birthDate: String(body.birthDate || '').trim(),
+      phone: String(body.phone || '').trim(),
+      entity,
       role,
       teacherType,
       passwordHash: hashPassword(rawPassword),
       mustChangePassword: mustChange,
-      active: true,
+      active: body.active !== false,
       subjects,
       classes: expandClassCodes(body.classes),
+      functions: Array.isArray(body.functions) ? body.functions : null,
+      assignments: Array.isArray(body.assignments) ? body.assignments : null,
       createdAt: now,
       updatedAt: now,
     };
+
+    if (!newUser.functions) {
+      newUser.functions = buildDefaultFunctionsForUser(newUser, entity);
+    }
+    if (!newUser.assignments) {
+      newUser.assignments = buildDefaultAssignmentsForUser(newUser, entity);
+    } else if (newUser.assignments.length > 0) {
+      syncClassesAndSubjectsFromAssignments(newUser);
+    }
 
     db.users.push(newUser);
     saveDb(db);
@@ -1279,7 +1470,12 @@ async function handleApi(req, res, urlObj) {
         }
         if (subjects.length) existing.subjects = subjects;
         const parsedClasses = expandClassCodes(row.classes);
-        if (parsedClasses.length) existing.classes = parsedClasses;
+        if (parsedClasses.length) {
+          existing.classes = parsedClasses;
+          existing.assignments = buildDefaultAssignmentsForUser(existing, existing.entity);
+          existing.functions = buildDefaultFunctionsForUser(existing, existing.entity);
+        }
+        if (row.email) existing.email = String(row.email).trim();
         if (String(row.password || '').trim()) {
           existing.passwordHash = hashPassword(password);
           if (existing.role === 'professor') {
@@ -1289,10 +1485,19 @@ async function handleApi(req, res, urlObj) {
         existing.updatedAt = now;
         updated += 1;
       } else {
-        db.users.push({
+        const parsedSplit = splitFullName(name);
+        const entity = db.settings.schoolName || 'Colégio Adventista de Guarujá';
+        const createdUser = {
           id: createId('usr'),
           name,
+          firstName: parsedSplit.firstName,
+          lastName: parsedSplit.lastName,
           login,
+          email: String(row.email || '').trim(),
+          cpf: String(row.cpf || '').trim(),
+          birthDate: '',
+          phone: '',
+          entity,
           role,
           teacherType,
           passwordHash: hashPassword(password),
@@ -1300,9 +1505,14 @@ async function handleApi(req, res, urlObj) {
           active: true,
           subjects,
           classes: expandClassCodes(row.classes),
+          functions: [],
+          assignments: [],
           createdAt: now,
           updatedAt: now,
-        });
+        };
+        createdUser.functions = buildDefaultFunctionsForUser(createdUser, entity);
+        createdUser.assignments = buildDefaultAssignmentsForUser(createdUser, entity);
+        db.users.push(createdUser);
         created += 1;
       }
     });
@@ -1313,6 +1523,56 @@ async function handleApi(req, res, urlObj) {
       summary: { created, updated, skipped, errors },
       users: db.users.map(sanitizeUser),
     });
+  }
+
+  if (pathname === '/api/users/bulk-action' && method === 'POST') {
+    if (currentUser.role !== 'ti') {
+      return sendJson(res, 403, { error: 'Apenas o Suporte TI pode executar ações em lote.' });
+    }
+    const body = await readJsonBody(req);
+    const ids = Array.isArray(body.ids) ? body.ids : [];
+    const action = String(body.action || '');
+    const now = new Date().toISOString();
+    let count = 0;
+
+    for (const id of ids) {
+      const target = db.users.find((u) => u.id === id);
+      if (!target) continue;
+      if (action === 'reset-password') {
+        target.passwordHash = hashPassword(db.settings.defaultPassword);
+        target.mustChangePassword = target.role === 'professor';
+        target.updatedAt = now;
+        count += 1;
+      } else if (action === 'force-change') {
+        target.mustChangePassword = true;
+        target.updatedAt = now;
+        count += 1;
+      } else if (action === 'activate') {
+        target.active = true;
+        target.updatedAt = now;
+        count += 1;
+      } else if (action === 'deactivate' && target.id !== currentUser.id) {
+        target.active = false;
+        target.updatedAt = now;
+        count += 1;
+      }
+    }
+
+    saveDb(db);
+    return sendJson(res, 200, { ok: true, count, users: db.users.map(sanitizeUser) });
+  }
+
+  const userForceMatch = pathname.match(/^\/api\/users\/([^/]+)\/force-password-change$/);
+  if (userForceMatch && method === 'POST') {
+    if (!isManager(currentUser)) {
+      return sendJson(res, 403, { error: 'Sem permissão para forçar alteração de senha.' });
+    }
+    const target = db.users.find((u) => u.id === userForceMatch[1]);
+    if (!target) return sendJson(res, 404, { error: 'Usuário não encontrado.' });
+    target.mustChangePassword = true;
+    target.updatedAt = new Date().toISOString();
+    saveDb(db);
+    return sendJson(res, 200, { ok: true, user: sanitizeUser(target) });
   }
 
   const userResetMatch = pathname.match(/^\/api\/users\/([^/]+)\/reset-password$/);
@@ -1354,8 +1614,23 @@ async function handleApi(req, res, urlObj) {
     if (!target) return sendJson(res, 404, { error: 'Usuário não encontrado.' });
 
     const body = await readJsonBody(req);
-    if (typeof body.name === 'string' && body.name.trim()) {
+    if (typeof body.firstName === 'string' || typeof body.lastName === 'string') {
+      target.firstName = String(body.firstName ?? target.firstName ?? '').trim();
+      target.lastName = String(body.lastName ?? target.lastName ?? '').trim();
+      target.name = `${target.firstName} ${target.lastName}`.trim() || target.name;
+    } else if (typeof body.name === 'string' && body.name.trim()) {
       target.name = body.name.trim();
+      const s = splitFullName(target.name);
+      target.firstName = s.firstName;
+      target.lastName = s.lastName;
+    }
+    if (typeof body.email === 'string') target.email = body.email.trim();
+    if (typeof body.cpf === 'string') target.cpf = body.cpf.trim();
+    if (typeof body.birthDate === 'string') target.birthDate = body.birthDate.trim();
+    if (typeof body.phone === 'string') target.phone = body.phone.trim();
+    if (typeof body.entity === 'string' && body.entity.trim()) target.entity = body.entity.trim();
+    if (typeof body.mustChangePassword === 'boolean') {
+      target.mustChangePassword = body.mustChangePassword;
     }
     if (typeof body.login === 'string' && body.login.trim()) {
       const normalized = normalizeLogin(body.login);
@@ -1388,8 +1663,16 @@ async function handleApi(req, res, urlObj) {
       }
       target.active = body.active;
     }
-    if (body.subjects !== undefined) target.subjects = parseListField(body.subjects);
-    if (body.classes !== undefined) target.classes = expandClassCodes(body.classes);
+    if (Array.isArray(body.functions)) {
+      target.functions = body.functions;
+    }
+    if (Array.isArray(body.assignments)) {
+      target.assignments = body.assignments;
+      syncClassesAndSubjectsFromAssignments(target);
+    } else {
+      if (body.subjects !== undefined) target.subjects = parseListField(body.subjects);
+      if (body.classes !== undefined) target.classes = expandClassCodes(body.classes);
+    }
     target.updatedAt = new Date().toISOString();
     saveDb(db);
 

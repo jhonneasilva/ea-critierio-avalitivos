@@ -70,6 +70,15 @@ export const api = {
       method: 'POST',
       body: payload,
     }),
+  forcePasswordChange: (id) =>
+    request(`/api/users/${encodeURIComponent(id)}/force-password-change`, {
+      method: 'POST',
+    }),
+  bulkUserAction: (ids, action) =>
+    request('/api/users/bulk-action', {
+      method: 'POST',
+      body: { ids, action },
+    }),
   importUsers: (rows, updateExisting) =>
     request('/api/users/import', {
       method: 'POST',

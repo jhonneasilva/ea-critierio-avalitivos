@@ -124,57 +124,84 @@ async function handleLogout() {
 function renderShell() {
   const u = state.user;
   const isManager = u.role === 'ti' || u.role === 'coordenacao';
+  const firstName = (u.firstName || (u.name || '').split(' ')[0] || u.login || 'U').trim();
+  const initial = firstName.charAt(0).toUpperCase();
 
   rootEl.innerHTML = `
-    <div class="app-shell">
-      <header class="app-topbar no-print">
-        <div class="topbar-brand">
-          <div class="topbar-logo-dot">EA</div>
-          <div class="topbar-title-group">
-            <strong>Critérios Avaliativos e Cronograma das Atividades</strong>
-            <span>Colégio Adventista de Guarujá</span>
+    <div class="app-shell hub-theme">
+      <header class="hub-topbar no-print">
+        <div class="hub-topbar-left">
+          <div class="hub-brand">
+            <svg class="hub-brand-icon" width="28" height="28" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <path d="M16 2L28 9V23L16 30L4 23V9L16 2Z" stroke="#1A8CFF" stroke-width="2.4" fill="rgba(26,140,255,0.12)"/>
+              <path d="M11 10V22M21 10V22M11 16H21" stroke="#3699FF" stroke-width="2.4" stroke-linecap="round"/>
+            </svg>
+            <span class="hub-brand-text">HUB Educacional</span>
           </div>
+
+          <nav class="hub-nav">
+            ${
+              isManager
+                ? `
+              <button type="button" class="hub-nav-item ${state.route === 'documents' || state.route === 'editor' ? 'active' : ''}" data-nav="documents">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 4h-1V2h-2v2H8V2H6v2H5a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2V6a2 2 0 00-2-2zm0 16H5V10h14v10zm0-12H5V6h14v2z"/></svg>
+                <span>Cronograma</span>
+              </button>
+              <button type="button" class="hub-nav-item ${state.route === 'admin' ? 'active' : ''}" data-nav="admin">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 12a5 5 0 100-10 5 5 0 000 10zm0 2c-4.42 0-8 2.24-8 5v1h16v-1c0-2.76-3.58-5-8-5z"/></svg>
+                <span>Usuários</span>
+              </button>
+            `
+                : `
+              <button type="button" class="hub-nav-item active" data-nav="teacher">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 4h-1V2h-2v2H8V2H6v2H5a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2V6a2 2 0 00-2-2zm0 16H5V10h14v10z"/></svg>
+                <span>Cronograma</span>
+              </button>
+            `
+            }
+          </nav>
         </div>
 
-        <nav class="topbar-nav">
-          ${
-            isManager
-              ? `
-            <button type="button" class="nav-link ${state.route === 'documents' || state.route === 'editor' ? 'active' : ''}" data-nav="documents">
-              Documentos (Completo)
-            </button>
-            <button type="button" class="nav-link ${state.route === 'admin' ? 'active' : ''}" data-nav="admin">
-              ${u.role === 'ti' ? 'Suporte TI & Professores' : 'Senha Padrão & Professores'}
-            </button>
-          `
-              : `
-            <button type="button" class="nav-link active" data-nav="teacher">
-              Meus Cronogramas
-            </button>
-          `
-          }
-        </nav>
-
-        <div class="topbar-user">
-          <div class="user-pill">
-            <span class="badge badge-role-${u.role}">${ROLE_NAMES[u.role] || u.role}</span>
-            <span class="user-pill-name">${escapeHtml(u.name)}</span>
+        <div class="hub-topbar-right">
+          <div class="hub-country-badge" title="Colégio Adventista de Guarujá — Brasil">
+            <span>Brasil</span>
+            <svg width="20" height="14" viewBox="0 0 28 20" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="border-radius:2px;">
+              <rect width="28" height="20" fill="#009B3A"/>
+              <polygon points="14,2.5 25,10 14,17.5 3,10" fill="#FFDF00"/>
+              <circle cx="14" cy="10" r="4.2" fill="#002776"/>
+              <path d="M10.4 9.5 Q14 8.2 17.6 10.6" stroke="#FFFFFF" stroke-width="0.9" fill="none"/>
+            </svg>
           </div>
-          <button type="button" class="btn btn-ghost-light btn-xs" id="btn-topbar-pass">
-            Minha Senha
+
+          <button type="button" class="hub-user-btn" id="btn-topbar-pass" title="Clique para alterar sua senha">
+            <span class="hub-user-name">${escapeHtml(firstName)}</span>
+            <span class="hub-user-avatar">${escapeHtml(initial)}</span>
           </button>
-          <button type="button" class="btn btn-ghost-light btn-xs" id="btn-topbar-logout">
-            Sair
+
+          <button type="button" class="hub-logout-btn" id="btn-topbar-logout">
+            Sair seguro
           </button>
         </div>
       </header>
 
       <main class="app-main" id="view-outlet"></main>
+
+      <footer class="hub-app-footer no-print">
+        <span>2026 © Colégio Adventista de Guarujá — Critérios Avaliativos. Todos os direitos reservados.</span>
+        <span>Versão 2.0</span>
+      </footer>
+
+      <button type="button" class="hub-scroll-top no-print" id="btn-scroll-top" title="Voltar ao topo" aria-label="Voltar ao topo">
+        ↑
+      </button>
     </div>
   `;
 
   rootEl.querySelector('#btn-topbar-logout').addEventListener('click', handleLogout);
   rootEl.querySelector('#btn-topbar-pass').addEventListener('click', openChangeOwnPasswordModal);
+  rootEl.querySelector('#btn-scroll-top').addEventListener('click', () => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
 
   rootEl.querySelectorAll('[data-nav]').forEach((btn) => {
     btn.addEventListener('click', async () => {
@@ -274,7 +301,12 @@ function renderApp() {
         state.user = user;
         state.settings = settings || {};
         if (!user.mustChangePassword) {
-          state.route = user.role === 'professor' ? 'teacher' : 'documents';
+          state.route =
+            user.role === 'professor'
+              ? 'teacher'
+              : user.role === 'ti'
+                ? 'admin'
+                : 'documents';
           await loadDocuments();
         }
         renderApp();
@@ -308,7 +340,12 @@ async function bootstrap() {
     state.user = me.user;
     state.settings = me.settings || {};
     if (!state.user.mustChangePassword) {
-      state.route = state.user.role === 'professor' ? 'teacher' : 'documents';
+      state.route =
+        state.user.role === 'professor'
+          ? 'teacher'
+          : state.user.role === 'ti'
+            ? 'admin'
+            : 'documents';
       await loadDocuments();
     }
   } catch {
