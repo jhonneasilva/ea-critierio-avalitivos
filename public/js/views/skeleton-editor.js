@@ -17,11 +17,11 @@ import {
   formatIsoToBr,
 } from '../calendar-engine.js';
 import {
-  ALL_SUBJECT_SUGGESTIONS,
   DEFAULT_PAGE2_TEXTS,
   createDefaultPage2,
   ensurePage2,
   formatEntryDateText,
+  getSubjectSuggestionsForSegment,
   normalizeSubjectKey,
 } from '../page2-model.js';
 import {
@@ -59,6 +59,43 @@ const SEGMENT_PRESETS = [
 
 function getGradesForSegment(segment) {
   return GRADE_CATALOG.filter((g) => g.segment === segment);
+}
+
+/**
+ * Formata o valor da nota durante a digitação:
+ * - "10" ou "100" -> "10,0" (máximo permitido: 10,0)
+ * - "75" -> "7,5", "30" -> "3,0"
+ * - "7" -> "7" (ao sair do campo vira "7,0")
+ */
+function formatGradeOnInput(raw) {
+  let clean = String(raw || '').replace(/\./g, ',').replace(/[^\d,]/g, '');
+  if (!clean) return '';
+
+  if (clean.includes(',')) {
+    const [intRaw, ...rest] = clean.split(',');
+    const decRaw = rest.join('').replace(/,/g, '');
+    const intDigits = intRaw.slice(0, 2);
+    const intNum = intDigits === '' ? 0 : Number(intDigits);
+    if (intNum >= 10) return '10,0';
+    const decDigit = decRaw.slice(0, 1);
+    return decDigit !== '' ? `${intNum},${decDigit}` : `${intNum},`;
+  }
+
+  // Apenas dígitos sem vírgula
+  if (clean.length === 1) return clean;
+  if (clean.startsWith('10')) return '10,0';
+  const d1 = clean[0];
+  const d2 = clean[1];
+  return `${d1},${d2}`;
+}
+
+function finalizeGradeOnBlur(raw) {
+  const formatted = formatGradeOnInput(raw);
+  if (!formatted) return '0,0';
+  let num = Number(formatted.replace(',', '.'));
+  if (!Number.isFinite(num) || num < 0) num = 0;
+  if (num > 10) num = 10;
+  return num.toFixed(1).replace('.', ',');
 }
 
 export function createBlankDocument() {
@@ -118,6 +155,9 @@ export function renderSkeletonEditorView(
   ensureSubjectPages(doc);
 
   let activeStep = autoPrint ? 'all' : 'page1'; // 'page1' | 'page2' | 'page3' | 'all'
+  let subStepP1 = 1; // 1..6
+  let subStepP2 = 1; // 1..5
+  let subStepP3 = 1; // 1..2
   let activeSubjectPageId = doc.subjectPages[0]?.id || null;
   let activeBrush = null;
   let previewZoom = 0.82;
@@ -126,6 +166,76 @@ export function renderSkeletonEditorView(
   let isSaving = false;
   let syncingHolidays = false;
   let allProfessors = [];
+
+  const P1_STEPS = [
+    'Bimestre e Turmas',
+    'Meses',
+    'Datas Avaliativas',
+    'Feriados e Recessos',
+    'Ajuste Manual',
+    'Dizeres',
+  ];
+
+  const P2_STEPS = [
+    'Disciplinas AV.2/REC.',
+    'Datas AV.2',
+    'Datas REC.',
+    'Status AV.1',
+    'Orientações Padrão',
+  ];
+
+  const P3_STEPS = [
+    'Escolher Disciplina',
+    'Estrutura e Valores',
+  ];
+
+  function renderSubStepNav(current, labels) {
+    return `
+      <div class="substep-nav-card">
+        <div class="substep-nav-meta">
+          <span class="substep-counter">Passo ${current} de ${labels.length}</span>
+          <strong class="substep-current-name">${escapeHtml(labels[current - 1] || '')}</strong>
+        </div>
+        <div class="substep-dots-row">
+          ${labels
+            .map(
+              (lbl, idx) => `
+            <button
+              type="button"
+              class="substep-dot ${current === idx + 1 ? 'active' : idx + 1 < current ? 'done' : ''}"
+              data-substep="${idx + 1}"
+              title="${escapeHtml(lbl)}"
+            >
+              ${idx + 1}
+            </button>
+          `
+            )
+            .join('')}
+        </div>
+      </div>
+    `;
+  }
+
+  function renderSubStepFooter({ current, total, finishId, finishLabel, backStepId, backStepLabel }) {
+    const prevBtn =
+      current > 1
+        ? `<button type="button" class="btn btn-outline" id="btn-sub-prev">← Anterior</button>`
+        : backStepId
+          ? `<button type="button" class="btn btn-outline" id="${backStepId}">${escapeHtml(backStepLabel)}</button>`
+          : `<span></span>`;
+
+    const nextBtn =
+      current < total
+        ? `<button type="button" class="btn btn-primary" id="btn-sub-next">Próximo →</button>`
+        : `<button type="button" class="btn btn-primary" id="${finishId}">${escapeHtml(finishLabel)}</button>`;
+
+    return `
+      <div class="step-footer-cta step-footer-pair">
+        ${prevBtn}
+        ${nextBtn}
+      </div>
+    `;
+  }
 
   async function loadProfessorsForRelease() {
     try {
@@ -332,6 +442,11 @@ export function renderSkeletonEditorView(
           : 'Cálculo Local';
 
     return `
+      ${renderSubStepNav(subStepP1, P1_STEPS)}
+
+      ${
+        subStepP1 === 1
+          ? `
       <!-- BLOCO 1: IDENTIFICAÇÃO E BIMESTRE -->
       <section class="panel-section">
         <h3 class="panel-heading">1. Bimestre e Identificação</h3>
@@ -415,7 +530,13 @@ export function renderSkeletonEditorView(
           </div>
         </div>
       </section>
+      `
+          : ''
+      }
 
+      ${
+        subStepP1 === 2
+          ? `
       <!-- BLOCO 2: MESES NO CALENDÁRIO -->
       <section class="panel-section">
         <div class="panel-heading-row">
@@ -449,7 +570,13 @@ export function renderSkeletonEditorView(
             .join('')}
         </div>
       </section>
+      `
+          : ''
+      }
 
+      ${
+        subStepP1 === 3
+          ? `
       <!-- BLOCO 3: DATAS DO CRONOGRAMA -->
       <section class="panel-section">
         <h3 class="panel-heading">3. Datas do Bimestre e Avaliações</h3>
@@ -551,7 +678,13 @@ export function renderSkeletonEditorView(
           </div>
         </div>
       </section>
+      `
+          : ''
+      }
 
+      ${
+        subStepP1 === 4
+          ? `
       <!-- BLOCO 4: FERIADOS AUTOMÁTICOS ONLINE + RECESSOS -->
       <section class="panel-section">
         <div class="panel-heading-row">
@@ -597,7 +730,13 @@ export function renderSkeletonEditorView(
           </div>
         </div>
       </section>
+      `
+          : ''
+      }
 
+      ${
+        subStepP1 === 5
+          ? `
       <!-- BLOCO 5: PINCEL MANUAL -->
       <section class="panel-section">
         <div class="panel-heading-row">
@@ -630,7 +769,13 @@ export function renderSkeletonEditorView(
           ${manualCount > 0 ? `${manualCount} ajuste(s) manual(is)` : 'Nenhum ajuste manual'}
         </div>
       </section>
+      `
+          : ''
+      }
 
+      ${
+        subStepP1 === 6
+          ? `
       <!-- BLOCO 6: DIZERES PÁGINA 1 -->
       <section class="panel-section">
         <div class="panel-heading-row">
@@ -662,12 +807,16 @@ export function renderSkeletonEditorView(
             : ''
         }
       </section>
+      `
+          : ''
+      }
 
-      <div class="step-footer-cta">
-        <button type="button" class="btn btn-primary btn-block" id="btn-goto-page2">
-          Ir para Datas das Avaliações →
-        </button>
-      </div>
+      ${renderSubStepFooter({
+        current: subStepP1,
+        total: P1_STEPS.length,
+        finishId: 'btn-goto-page2',
+        finishLabel: 'Datas das Avaliações →',
+      })}
     `;
   }
 
@@ -675,6 +824,11 @@ export function renderSkeletonEditorView(
     const p2 = ensurePage2(doc);
 
     return `
+      ${renderSubStepNav(subStepP2, P2_STEPS)}
+
+      ${
+        subStepP2 === 1
+          ? `
       <!-- BLOCO 1: DISCIPLINAS DAS TABELAS AV2 / REC -->
       <section class="panel-section">
         <h3 class="panel-heading">1. Disciplinas da AV.2 e REC.</h3>
@@ -701,19 +855,23 @@ export function renderSkeletonEditorView(
         </div>
 
         <div class="add-date-row" style="margin-top:8px;">
-          <input
-            type="text"
-            id="input-add-p2-col"
-            list="p2-subjects-datalist"
-            placeholder="Adicionar outra disciplina (ex: Física)..."
-          />
-          <datalist id="p2-subjects-datalist">
-            ${ALL_SUBJECT_SUGGESTIONS.map((s) => `<option value="${escapeHtml(s)}"></option>`).join('')}
-          </datalist>
+          <select id="select-add-p2-col" class="input-control">
+            <option value="">-- Selecione uma disciplina para adicionar --</option>
+            ${getSubjectSuggestionsForSegment(doc.segment)
+              .filter((s) => !p2.columns.some((c) => normalizeSubjectKey(c) === normalizeSubjectKey(s)))
+              .map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`)
+              .join('')}
+          </select>
           <button type="button" class="btn btn-outline btn-xs" id="btn-add-p2-col">+ Matéria</button>
         </div>
       </section>
+      `
+          : ''
+      }
 
+      ${
+        subStepP2 === 2
+          ? `
       <!-- BLOCO 2: AV.2 (COORDENAÇÃO) -->
       <section class="panel-section">
         <div class="panel-heading-row">
@@ -754,7 +912,13 @@ export function renderSkeletonEditorView(
             .join('')}
         </div>
       </section>
+      `
+          : ''
+      }
 
+      ${
+        subStepP2 === 3
+          ? `
       <!-- BLOCO 3: REC. (COORDENAÇÃO) -->
       <section class="panel-section">
         <div class="panel-heading-row">
@@ -795,7 +959,13 @@ export function renderSkeletonEditorView(
             .join('')}
         </div>
       </section>
+      `
+          : ''
+      }
 
+      ${
+        subStepP2 === 4
+          ? `
       <!-- BLOCO 4: STATUS DA AV.1 (PROFESSORES) -->
       <section class="panel-section">
         <h3 class="panel-heading">4. Calendário Organizacional – AV.1 (Professores)</h3>
@@ -827,7 +997,13 @@ export function renderSkeletonEditorView(
             .join('')}
         </div>
       </section>
+      `
+          : ''
+      }
 
+      ${
+        subStepP2 === 5
+          ? `
       <!-- BLOCO 5: TEXTOS PADRÃO DA PÁGINA 2 -->
       <section class="panel-section">
         <div class="panel-heading-row">
@@ -862,15 +1038,18 @@ export function renderSkeletonEditorView(
             : ''
         }
       </section>
+      `
+          : ''
+      }
 
-      <div class="step-footer-cta step-footer-pair">
-        <button type="button" class="btn btn-outline" id="btn-back-page1">
-          ← Calendário
-        </button>
-        <button type="button" class="btn btn-primary" id="btn-goto-page3">
-          Ir para Disciplinas →
-        </button>
-      </div>
+      ${renderSubStepFooter({
+        current: subStepP2,
+        total: P2_STEPS.length,
+        backStepId: 'btn-back-page1',
+        backStepLabel: '← Calendário',
+        finishId: 'btn-goto-page3',
+        finishLabel: 'Ir para Disciplinas →',
+      })}
     `;
   }
 
@@ -879,46 +1058,66 @@ export function renderSkeletonEditorView(
     let currentSp = pages.find((s) => s.id === activeSubjectPageId) || pages[0] || null;
     if (currentSp) activeSubjectPageId = currentSp.id;
 
+    const availableToAdd = getSubjectSuggestionsForSegment(doc.segment).filter(
+      (s) => !pages.some((p) => normalizeSubjectKey(p.subject) === normalizeSubjectKey(s))
+    );
+
     return `
+      ${renderSubStepNav(subStepP3, P3_STEPS)}
+
+      ${
+        subStepP3 === 1
+          ? `
       <section class="panel-section">
         <h3 class="panel-heading">1. Disciplinas do Documento (${pages.length})</h3>
         <p class="help-text">
-          Selecione uma disciplina para montar os blocos (<strong>AV.1, AV.2, PRODUTIVIDADE, REDAÇÃO</strong>) e definir os <strong>valores</strong>.
-          As datas de AV.1, AV.2 e REC. são puxadas automaticamente da Página 2.
+          Escolha a disciplina na caixa abaixo para montar os blocos (<strong>AV.1, AV.2, PRODUTIVIDADE, REDAÇÃO</strong>) e definir os <strong>valores</strong> (máx. 10,0).
         </p>
 
-        <div class="disc-tabs-grid">
-          ${pages
-            .map(
-              (sp, idx) => `
-            <div class="disc-tab-row ${currentSp?.id === sp.id ? 'active' : ''}">
-              <button type="button" class="disc-tab-btn" data-select-sp="${escapeHtml(sp.id)}">
-                <span>${idx + 1}. ${escapeHtml(sp.subject)}</span>
-                <small>${(sp.blocks || []).length} bloco(s)</small>
-              </button>
-              <button type="button" class="btn-icon-remove" data-remove-sp="${escapeHtml(sp.id)}" title="Remover página da disciplina">&times;</button>
-            </div>
-          `
-            )
-            .join('')}
+        <div class="form-group">
+          <label>Disciplina Selecionada</label>
+          <div class="add-date-row">
+            <select id="select-current-sp" class="input-control">
+              ${pages
+                .map(
+                  (sp, idx) =>
+                    `<option value="${escapeHtml(sp.id)}" ${currentSp?.id === sp.id ? 'selected' : ''}>${idx + 1}. ${escapeHtml(sp.subject)} (${(sp.blocks || []).length} bloco(s))</option>`
+                )
+                .join('')}
+            </select>
+            ${
+              currentSp
+                ? `<button type="button" class="btn btn-danger-ghost btn-xs" id="btn-remove-current-sp" title="Remover disciplina selecionada">Remover</button>`
+                : ''
+            }
+          </div>
         </div>
 
-        <div class="add-date-row" style="margin-top:8px;">
-          <input
-            type="text"
-            id="input-add-sp-subject"
-            list="p3-subjects-datalist"
-            placeholder="Adicionar disciplina (ex: Física, Química)..."
-          />
-          <datalist id="p3-subjects-datalist">
-            ${ALL_SUBJECT_SUGGESTIONS.map((s) => `<option value="${escapeHtml(s)}"></option>`).join('')}
-          </datalist>
-          <button type="button" class="btn btn-outline btn-xs" id="btn-add-sp-subject">+ Disciplina</button>
-        </div>
+        ${
+          availableToAdd.length > 0
+            ? `
+          <div class="form-group" style="margin-bottom:0;">
+            <label>Adicionar nova disciplina</label>
+            <div class="add-date-row">
+              <select id="select-add-sp-subject" class="input-control">
+                <option value="">-- Selecione para adicionar --</option>
+                ${availableToAdd
+                  .map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`)
+                  .join('')}
+              </select>
+              <button type="button" class="btn btn-outline btn-xs" id="btn-add-sp-subject">+ Disciplina</button>
+            </div>
+          </div>
+        `
+            : `<div class="muted-small">Todas as disciplinas do segmento já estão no documento.</div>`
+        }
       </section>
+      `
+          : ''
+      }
 
       ${
-        currentSp
+        subStepP3 === 2 && currentSp
           ? `
         <section class="panel-section">
           <div class="panel-heading-row">
@@ -931,12 +1130,22 @@ export function renderSkeletonEditorView(
           </div>
 
           <div class="form-group">
-            <label>Adicionar bloco na coluna vertical azul:</label>
+            <label>Blocos na coluna vertical azul (clique para ativar/desativar):</label>
             <div class="block-add-buttons">
-              ${BLOCK_TYPES.map(
-                (t) =>
-                  `<button type="button" class="btn btn-secondary btn-xs" data-add-block="${escapeHtml(t)}">+ ${escapeHtml(t)}</button>`
-              ).join('')}
+              ${BLOCK_TYPES.map((t) => {
+                const active = (currentSp.blocks || []).some((b) => b.type === t);
+                return `
+                  <button
+                    type="button"
+                    class="block-toggle-btn ${active ? 'selected' : ''}"
+                    data-toggle-block="${escapeHtml(t)}"
+                    aria-pressed="${active ? 'true' : 'false'}"
+                  >
+                    <span class="block-toggle-check">${active ? '✓' : '+'}</span>
+                    <span>${escapeHtml(t)}</span>
+                  </button>
+                `;
+              }).join('')}
             </div>
           </div>
 
@@ -1051,14 +1260,14 @@ export function renderSkeletonEditorView(
           : ''
       }
 
-      <div class="step-footer-cta step-footer-pair">
-        <button type="button" class="btn btn-outline" id="btn-back-page2">
-          ← Datas das Avaliações
-        </button>
-        <button type="button" class="btn btn-primary" id="btn-goto-all-from-p3">
-          Visualizar →
-        </button>
-      </div>
+      ${renderSubStepFooter({
+        current: subStepP3,
+        total: P3_STEPS.length,
+        backStepId: 'btn-back-page2',
+        backStepLabel: '← Datas das Avaliações',
+        finishId: 'btn-goto-all-from-p3',
+        finishLabel: 'Visualizar →',
+      })}
     `;
   }
 
@@ -1341,20 +1550,45 @@ export function renderSkeletonEditorView(
     container.querySelector('#btn-editor-save').addEventListener('click', () => {
       saveDocument(false);
     });
+
+    container.querySelectorAll('.substep-dot').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const target = Number(btn.dataset.substep) || 1;
+        if (activeStep === 'page1') subStepP1 = target;
+        if (activeStep === 'page2') subStepP2 = target;
+        if (activeStep === 'page3') subStepP3 = target;
+        renderFull();
+      });
+    });
+
+    container.querySelector('#btn-sub-prev')?.addEventListener('click', () => {
+      if (activeStep === 'page1' && subStepP1 > 1) subStepP1 -= 1;
+      if (activeStep === 'page2' && subStepP2 > 1) subStepP2 -= 1;
+      if (activeStep === 'page3' && subStepP3 > 1) subStepP3 -= 1;
+      renderFull();
+    });
+
+    container.querySelector('#btn-sub-next')?.addEventListener('click', () => {
+      if (activeStep === 'page1' && subStepP1 < P1_STEPS.length) subStepP1 += 1;
+      if (activeStep === 'page2' && subStepP2 < P2_STEPS.length) subStepP2 += 1;
+      if (activeStep === 'page3' && subStepP3 < P3_STEPS.length) subStepP3 += 1;
+      renderFull();
+    });
   }
 
   function bindPage1Events() {
-    container.querySelector('#btn-goto-page2').addEventListener('click', async () => {
+    container.querySelector('#btn-goto-page2')?.addEventListener('click', async () => {
       if (doc.classCode.trim()) {
         await saveDocument(true);
       }
       activeStep = 'page2';
+      subStepP2 = 1;
       activeBrush = null;
       renderFull();
       showToast('Agora preencha as datas de AV.2 e REC. na Página 2.', 'info');
     });
 
-    container.querySelector('#field-year').addEventListener('change', (e) => {
+    container.querySelector('#field-year')?.addEventListener('change', (e) => {
       const nextYear = Number(e.target.value) || new Date().getFullYear();
       doc.year = nextYear;
       doc.months = getDefaultMonthsForBimester(doc.year, doc.bimester);
@@ -1385,7 +1619,7 @@ export function renderSkeletonEditorView(
       chk.addEventListener('change', applyClassBuilder);
     });
 
-    container.querySelector('#field-segment-preset').addEventListener('change', (e) => {
+    container.querySelector('#field-segment-preset')?.addEventListener('change', (e) => {
       doc.segment = e.target.value;
       const validGrades = getGradesForSegment(doc.segment);
       const parsed = parseGroupedClassCode(doc.classCode);
@@ -1397,7 +1631,7 @@ export function renderSkeletonEditorView(
       renderFull();
     });
 
-    container.querySelector('#field-class-code').addEventListener('input', (e) => {
+    container.querySelector('#field-class-code')?.addEventListener('input', (e) => {
       doc.classCode = e.target.value.toUpperCase();
       updatePreviewOnly();
     });
@@ -1518,13 +1752,13 @@ export function renderSkeletonEditorView(
       });
     });
 
-    container.querySelector('#btn-clear-overrides').addEventListener('click', () => {
+    container.querySelector('#btn-clear-overrides')?.addEventListener('click', () => {
       doc.manualOverrides = {};
       renderFull();
       showToast('Ajustes manuais removidos.', 'info');
     });
 
-    container.querySelector('#btn-toggle-texts-p1').addEventListener('click', () => {
+    container.querySelector('#btn-toggle-texts-p1')?.addEventListener('click', () => {
       textsUnlockedP1 = !textsUnlockedP1;
       renderFull();
     });
@@ -1550,9 +1784,9 @@ export function renderSkeletonEditorView(
   function bindPage2Events() {
     const p2 = ensurePage2(doc);
 
-    container.querySelector('#btn-add-p2-col').addEventListener('click', () => {
-      const inp = container.querySelector('#input-add-p2-col');
-      const name = inp.value.trim();
+    container.querySelector('#btn-add-p2-col')?.addEventListener('click', () => {
+      const sel = container.querySelector('#select-add-p2-col');
+      const name = (sel?.value || '').trim();
       if (!name) return;
       if (p2.columns.some((c) => normalizeSubjectKey(c) === normalizeSubjectKey(name))) {
         showToast('Essa disciplina já está na tabela.', 'error');
@@ -1564,7 +1798,6 @@ export function renderSkeletonEditorView(
       if (!p2.av1.some((a) => normalizeSubjectKey(a.subject) === normalizeSubjectKey(name))) {
         p2.av1.push({ subject: name, entries: [] });
       }
-      inp.value = '';
       renderFull();
     });
 
@@ -1588,7 +1821,7 @@ export function renderSkeletonEditorView(
     });
 
     // Puxar datas da Semana de AV2 e REC definidas na Página 1
-    container.querySelector('#btn-autofill-av2').addEventListener('click', () => {
+    container.querySelector('#btn-autofill-av2')?.addEventListener('click', () => {
       const days = getRangeWeekdaysFromPage1('av2');
       if (days.length === 0) {
         showToast('Defina primeiro a Semana de AV2 na Página 1.', 'error');
@@ -1603,7 +1836,7 @@ export function renderSkeletonEditorView(
       showToast('Datas de AV.2 preenchidas a partir da Página 1!', 'success');
     });
 
-    container.querySelector('#btn-autofill-rec').addEventListener('click', () => {
+    container.querySelector('#btn-autofill-rec')?.addEventListener('click', () => {
       const days = getRangeWeekdaysFromPage1('rec');
       if (days.length === 0) {
         showToast('Defina primeiro a Semana de Recuperação Única na Página 1.', 'error');
@@ -1654,7 +1887,7 @@ export function renderSkeletonEditorView(
       });
     });
 
-    container.querySelector('#btn-toggle-texts-p2').addEventListener('click', () => {
+    container.querySelector('#btn-toggle-texts-p2')?.addEventListener('click', () => {
       textsUnlockedP2 = !textsUnlockedP2;
       renderFull();
     });
@@ -1688,18 +1921,20 @@ export function renderSkeletonEditorView(
       showToast('Orientações padrão da Página 2 restauradas.', 'info');
     });
 
-    container.querySelector('#btn-back-page1').addEventListener('click', () => {
+    container.querySelector('#btn-back-page1')?.addEventListener('click', () => {
       activeStep = 'page1';
+      subStepP1 = P1_STEPS.length;
       renderFull();
     });
 
-    container.querySelector('#btn-goto-page3').addEventListener('click', async () => {
+    container.querySelector('#btn-goto-page3')?.addEventListener('click', async () => {
       if (doc.classCode.trim()) {
         await saveDocument(true);
       }
       activeStep = 'page3';
+      subStepP3 = 1;
       renderFull();
-      showToast('Configure os blocos (AV.1, AV.2, Produtividade, Redação) e os valores de cada disciplina.', 'info');
+      showToast('Configure os blocos e os valores de cada disciplina.', 'info');
     });
   }
 
@@ -1707,31 +1942,25 @@ export function renderSkeletonEditorView(
     const pages = ensureSubjectPages(doc);
     const currentSp = pages.find((s) => s.id === activeSubjectPageId) || pages[0] || null;
 
-    container.querySelectorAll('[data-select-sp]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        activeSubjectPageId = btn.dataset.selectSp;
-        renderFull();
-      });
+    container.querySelector('#select-current-sp')?.addEventListener('change', (e) => {
+      activeSubjectPageId = e.target.value;
+      renderFull();
     });
 
-    container.querySelectorAll('[data-remove-sp]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const id = btn.dataset.removeSp;
-        const target = pages.find((s) => s.id === id);
-        if (!target) return;
-        const ok = window.confirm(`Remover a página da disciplina "${target.subject}" deste documento?`);
-        if (!ok) return;
-        doc.subjectPages = pages.filter((s) => s.id !== id);
-        if (activeSubjectPageId === id) {
-          activeSubjectPageId = doc.subjectPages[0]?.id || null;
-        }
-        renderFull();
-      });
+    container.querySelector('#btn-remove-current-sp')?.addEventListener('click', () => {
+      if (!currentSp) return;
+      const ok = window.confirm(
+        `Remover a página da disciplina "${currentSp.subject}" deste documento?`
+      );
+      if (!ok) return;
+      doc.subjectPages = pages.filter((s) => s.id !== currentSp.id);
+      activeSubjectPageId = doc.subjectPages[0]?.id || null;
+      renderFull();
     });
 
     container.querySelector('#btn-add-sp-subject')?.addEventListener('click', () => {
-      const inp = container.querySelector('#input-add-sp-subject');
-      const name = inp.value.trim();
+      const sel = container.querySelector('#select-add-sp-subject');
+      const name = (sel?.value || '').trim();
       if (!name) return;
       if (pages.some((s) => normalizeSubjectKey(s.subject) === normalizeSubjectKey(name))) {
         showToast('Esta disciplina já possui página no documento.', 'error');
@@ -1740,7 +1969,6 @@ export function renderSkeletonEditorView(
       const sp = createSubjectPagePreset(name, 'base', doc.segment);
       pages.push(sp);
       activeSubjectPageId = sp.id;
-      inp.value = '';
       renderFull();
     });
 
@@ -1764,10 +1992,18 @@ export function renderSkeletonEditorView(
         updatePreviewOnly();
       });
 
-      container.querySelectorAll('[data-add-block]').forEach((btn) => {
+      container.querySelectorAll('[data-toggle-block]').forEach((btn) => {
         btn.addEventListener('click', () => {
-          const type = btn.dataset.addBlock;
-          currentSp.blocks.push(createBlock(type, doc.segment));
+          const type = btn.dataset.toggleBlock;
+          const existingIdx = currentSp.blocks.findIndex((b) => b.type === type);
+          if (existingIdx !== -1) {
+            currentSp.blocks.splice(existingIdx, 1);
+          } else {
+            currentSp.blocks.push(createBlock(type, doc.segment));
+            currentSp.blocks.sort(
+              (a, b) => BLOCK_TYPES.indexOf(a.type) - BLOCK_TYPES.indexOf(b.type)
+            );
+          }
           renderFull();
         });
       });
@@ -1810,7 +2046,17 @@ export function renderSkeletonEditorView(
         inp.addEventListener('input', (e) => {
           const b = Number(inp.dataset.blk);
           const i = Number(inp.dataset.itm);
-          currentSp.blocks[b].items[i].value = e.target.value;
+          const formatted = formatGradeOnInput(e.target.value);
+          inp.value = formatted;
+          currentSp.blocks[b].items[i].value = formatted;
+          updatePreviewOnly();
+        });
+        inp.addEventListener('blur', (e) => {
+          const b = Number(inp.dataset.blk);
+          const i = Number(inp.dataset.itm);
+          const finalized = finalizeGradeOnBlur(e.target.value);
+          inp.value = finalized;
+          currentSp.blocks[b].items[i].value = finalized;
           updatePreviewOnly();
         });
       });
@@ -1845,6 +2091,7 @@ export function renderSkeletonEditorView(
 
     container.querySelector('#btn-back-page2')?.addEventListener('click', () => {
       activeStep = 'page2';
+      subStepP2 = P2_STEPS.length;
       renderFull();
     });
 

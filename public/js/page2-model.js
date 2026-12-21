@@ -26,7 +26,7 @@ export const SPECIALIST_ONLY_FUND1 = [
   'Língua Inglesa',
 ];
 
-export const ALL_SUBJECT_SUGGESTIONS = [
+export const FUNDAMENTAL_SUBJECT_SUGGESTIONS = [
   'Língua Portuguesa',
   'Geografia',
   'História',
@@ -37,6 +37,10 @@ export const ALL_SUBJECT_SUGGESTIONS = [
   'Educação Física',
   'Ensino Religioso',
   'Redação',
+];
+
+export const ALL_SUBJECT_SUGGESTIONS = [
+  ...FUNDAMENTAL_SUBJECT_SUGGESTIONS,
   'Física',
   'Química',
   'Biologia',
@@ -44,6 +48,14 @@ export const ALL_SUBJECT_SUGGESTIONS = [
   'Sociologia',
   'Literatura',
 ];
+
+export function getSubjectSuggestionsForSegment(segment = '') {
+  const seg = String(segment || '').toUpperCase();
+  if (seg.includes('MÉDIO') || seg.includes('MEDIO')) {
+    return ALL_SUBJECT_SUGGESTIONS;
+  }
+  return FUNDAMENTAL_SUBJECT_SUGGESTIONS;
+}
 
 export const DEFAULT_PAGE2_TEXTS = {
   productivityTitle: 'Orientações Importantes – Produtividades:',

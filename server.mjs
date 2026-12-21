@@ -1074,9 +1074,12 @@ function serveStatic(req, res, pathname) {
 
   const ext = path.extname(filePath).toLowerCase();
   const mime = MIME_TYPES[ext] || 'application/octet-stream';
+  const noCacheExts = new Set(['.html', '.js', '.mjs', '.css']);
   res.writeHead(200, {
     'Content-Type': mime,
-    'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=60',
+    'Cache-Control': noCacheExts.has(ext)
+      ? 'no-store, no-cache, must-revalidate'
+      : 'public, max-age=300',
   });
   fs.createReadStream(filePath).pipe(res);
 }

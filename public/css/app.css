@@ -1633,6 +1633,11 @@ body {
   font-size: 12.5px;
 }
 
+.sp-item-top .header-actions-group {
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+}
+
 .sp-item-top label {
   font-weight: 700;
   color: var(--navy-900);
@@ -2872,4 +2877,106 @@ body {
   margin: 0;
   accent-color: var(--navy-900);
   flex-shrink: 0;
+}
+
+/* --- BOTÕES TOGGLE DOS BLOCOS (AV.1, AV.2, REDAÇÃO, PRODUTIVIDADE) --- */
+.block-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 11px;
+  border-radius: 7px;
+  border: 1.5px solid #c2d4ec;
+  background: #edf3fc;
+  color: var(--navy-900);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.14s ease;
+  font-family: inherit;
+}
+
+.block-toggle-btn:hover {
+  background: #dfeafb;
+  border-color: var(--navy-800);
+}
+
+.block-toggle-btn.selected {
+  background: var(--navy-900);
+  border-color: var(--navy-900);
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(11, 34, 86, 0.2);
+}
+
+.block-toggle-btn.selected .block-toggle-check {
+  color: var(--gold-ea);
+  font-weight: 900;
+}
+
+/* --- SUB-ETAPAS (WIZARD PASSO A PASSO NA BARRA LATERAL) --- */
+.substep-nav-card {
+  background: #f4f8ff;
+  border: 1px solid #cdddf3;
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin-bottom: 14px;
+}
+
+.substep-nav-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.substep-counter {
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  color: var(--blue-pdf);
+  letter-spacing: 0.4px;
+}
+
+.substep-current-name {
+  font-size: 12.5px;
+  color: var(--navy-900);
+  text-align: right;
+}
+
+.substep-dots-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.substep-dot {
+  flex: 1;
+  height: 28px;
+  border-radius: 6px;
+  border: 1px solid #c3d4ec;
+  background: #ffffff;
+  color: #4f6280;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.14s ease;
+  font-family: inherit;
+}
+
+.substep-dot:hover {
+  border-color: var(--navy-800);
+  color: var(--navy-900);
+}
+
+.substep-dot.done {
+  background: #e5effd;
+  border-color: #9cb9e6;
+  color: var(--navy-900);
+}
+
+.substep-dot.active {
+  background: var(--navy-900);
+  border-color: var(--navy-900);
+  color: #ffffff;
 }
