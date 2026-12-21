@@ -55,8 +55,11 @@ const SEGMENT_PRESETS = [
   'ENSINO FUNDAMENTAL I',
   'ENSINO FUNDAMENTAL II',
   'ENSINO MÉDIO',
-  'EDUCAÇÃO INFANTIL',
 ];
+
+function getGradesForSegment(segment) {
+  return GRADE_CATALOG.filter((g) => g.segment === segment);
+}
 
 export function createBlankDocument() {
   const year = new Date().getFullYear();
@@ -316,7 +319,11 @@ export function renderSkeletonEditorView(
     const autoHolidays = getRelevantAutoHolidays();
     const ignoredSet = new Set(doc.dates.ignoredAutoHolidays || []);
     const manualCount = Object.keys(doc.manualOverrides || {}).length;
-    const isCustomSegment = !SEGMENT_PRESETS.includes(doc.segment);
+    const currentSegment = SEGMENT_PRESETS.includes(doc.segment)
+      ? doc.segment
+      : SEGMENT_PRESETS[0];
+    const filteredGrades = getGradesForSegment(currentSegment);
+    const parsedClass = parseGroupedClassCode(doc.classCode);
     const sourceLabel =
       getHolidaySource(doc.year) === 'brasilapi-online'
         ? 'BrasilAPI (Online)'
@@ -328,47 +335,51 @@ export function renderSkeletonEditorView(
       <!-- BLOCO 1: IDENTIFICAÇÃO E BIMESTRE -->
       <section class="panel-section">
         <h3 class="panel-heading">1. Bimestre e Identificação</h3>
-        <div class="grid-2">
-          <div class="form-group">
-            <label>Ano Letivo</label>
-            <input type="number" id="field-year" min="2024" max="2035" value="${doc.year}" />
-          </div>
-          <div class="form-group">
-            <label>Bimestre</label>
-            <select id="field-bimester">
-              ${[1, 2, 3, 4]
-                .map(
-                  (b) =>
-                    `<option value="${b}" ${Number(doc.bimester) === b ? 'selected' : ''}>${b}º Bimestre</option>`
-                )
-                .join('')}
-            </select>
-          </div>
-        </div>
-
-        <div class="inline-helper-row">
-          <button type="button" class="btn btn-outline btn-xs" id="btn-apply-bimester-months">
-            Gerar meses do ${doc.bimester}º Bimestre
-          </button>
-          <button type="button" class="btn btn-ghost btn-xs" id="btn-fill-sample-dates">
-            Sugerir datas exemplo
-          </button>
+        <div class="form-group">
+          <label>Ano Letivo</label>
+          <input type="number" id="field-year" min="2024" max="2035" value="${doc.year}" />
         </div>
 
         <div class="form-group">
-          <label>Construtor Padrão de Série e Turmas (define quem pode editar)</label>
+          <label>Bimestre</label>
+          <div class="choice-boxes-row choice-cols-4" role="radiogroup" aria-label="Bimestre">
+            ${[1, 2, 3, 4]
+              .map((b) => {
+                const checked = Number(doc.bimester) === b;
+                return `
+                  <label class="choice-box ${checked ? 'selected' : ''}">
+                    <input type="checkbox" class="chk-bimester" value="${b}" ${checked ? 'checked' : ''} />
+                    <span>${b}º Bim</span>
+                  </label>
+                `;
+              })
+              .join('')}
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Segmento</label>
+          <select id="field-segment-preset">
+            ${SEGMENT_PRESETS.map(
+              (s) => `<option value="${s}" ${currentSegment === s ? 'selected' : ''}>${s}</option>`
+            ).join('')}
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label>Definir turmas</label>
           <div class="class-builder-box">
             <select id="builder-grade-prefix" class="input-control">
-              <option value="">-- Selecionar Série (EFUND01..EMED03) --</option>
-              ${GRADE_CATALOG.map((g) => {
-                const parsed = parseGroupedClassCode(doc.classCode);
-                return `<option value="${g.prefix}" ${parsed.prefix === g.prefix ? 'selected' : ''}>${escapeHtml(g.label)} — ${g.prefix}</option>`;
-              }).join('')}
+              ${filteredGrades
+                .map(
+                  (g) =>
+                    `<option value="${g.prefix}" ${parsedClass.prefix === g.prefix ? 'selected' : ''}>${escapeHtml(g.label)} — ${g.prefix}</option>`
+                )
+                .join('')}
             </select>
             <div class="turno-checks-row">
               ${TURNO_CODES.map((t) => {
-                const parsed = parseGroupedClassCode(doc.classCode);
-                const checked = parsed.turnos.includes(t);
+                const checked = parsedClass.turnos.includes(t);
                 return `
                   <label class="turno-check-pill">
                     <input type="checkbox" class="chk-builder-turno" value="${t}" ${checked ? 'checked' : ''} />
@@ -381,40 +392,27 @@ export function renderSkeletonEditorView(
         </div>
 
         <div class="form-group">
-          <label>Segmento (preenchido automaticamente pela série)</label>
-          <select id="field-segment-preset">
-            ${SEGMENT_PRESETS.map(
-              (s) => `<option value="${s}" ${doc.segment === s ? 'selected' : ''}>${s}</option>`
-            ).join('')}
-            <option value="__custom__" ${isCustomSegment ? 'selected' : ''}>Outro (digitar)...</option>
-          </select>
-          ${
-            isCustomSegment
-              ? `<input type="text" id="field-segment-custom" value="${escapeHtml(doc.segment)}" placeholder="Ex: ENSINO FUNDAMENTAL II" style="margin-top:6px;" />`
-              : ''
-          }
-        </div>
-
-        <div class="form-group">
-          <label>Código da Turma no Título (ex: EFUND01MA/TA/TB, EFUND09MA/MB, EMED01MA)</label>
+          <label>Código da Turma no Título</label>
           <input
             type="text"
             id="field-class-code"
             value="${escapeHtml(doc.classCode)}"
-            placeholder="Ex: EFUND01MA/TA/TB ou EFUND09MA/MB"
+            placeholder="Ex: EFUND01MA/TA/TB"
           />
-          <div class="matched-profs-hint">
-            Turmas vinculadas: <code>${escapeHtml(expandClassCodes(doc.classCode).join(', ') || 'nenhuma')}</code>
-            • <strong>${getMatchedProfessors().length} professor(es)</strong> com acesso automático
-          </div>
         </div>
 
         <div class="form-group">
           <label>Status do Esqueleto</label>
-          <select id="field-status">
-            <option value="rascunho" ${doc.status !== 'publicado' ? 'selected' : ''}>Rascunho (só Coordenação / TI)</option>
-            <option value="publicado" ${doc.status === 'publicado' ? 'selected' : ''}>Publicado (liberado para Professores)</option>
-          </select>
+          <div class="choice-boxes-row choice-cols-2" role="radiogroup" aria-label="Status do Esqueleto">
+            <label class="choice-box ${doc.status !== 'publicado' ? 'selected' : ''}">
+              <input type="checkbox" class="chk-doc-status" value="rascunho" ${doc.status !== 'publicado' ? 'checked' : ''} />
+              <span>Rascunho (TI e Coordenação)</span>
+            </label>
+            <label class="choice-box ${doc.status === 'publicado' ? 'selected' : ''}">
+              <input type="checkbox" class="chk-doc-status" value="publicado" ${doc.status === 'publicado' ? 'checked' : ''} />
+              <span>Publicado (Professores)</span>
+            </label>
+          </div>
         </div>
       </section>
 
@@ -667,7 +665,7 @@ export function renderSkeletonEditorView(
 
       <div class="step-footer-cta">
         <button type="button" class="btn btn-primary btn-block" id="btn-goto-page2">
-          Concluir Página 1 e Ir para Página 2 →
+          Ir para Datas das Avaliações →
         </button>
       </div>
     `;
@@ -867,10 +865,10 @@ export function renderSkeletonEditorView(
 
       <div class="step-footer-cta step-footer-pair">
         <button type="button" class="btn btn-outline" id="btn-back-page1">
-          ← Página 1
+          ← Calendário
         </button>
         <button type="button" class="btn btn-primary" id="btn-goto-page3">
-          Ir para Disciplinas (Pág. 3+) →
+          Ir para Disciplinas →
         </button>
       </div>
     `;
@@ -1055,10 +1053,10 @@ export function renderSkeletonEditorView(
 
       <div class="step-footer-cta step-footer-pair">
         <button type="button" class="btn btn-outline" id="btn-back-page2">
-          ← Página 2
+          ← Datas das Avaliações
         </button>
         <button type="button" class="btn btn-primary" id="btn-goto-all-from-p3">
-          Documento Completo →
+          Visualizar →
         </button>
       </div>
     `;
@@ -1178,11 +1176,17 @@ export function renderSkeletonEditorView(
         }
 
         <div class="form-group" style="margin-top:12px;">
-          <label>Status do Documento</label>
-          <select id="field-status-final">
-            <option value="rascunho" ${doc.status !== 'publicado' ? 'selected' : ''}>Rascunho (só Coordenação / TI)</option>
-            <option value="publicado" ${doc.status === 'publicado' ? 'selected' : ''}>Publicado (liberado para os Professores acima)</option>
-          </select>
+          <label>Status do Esqueleto</label>
+          <div class="choice-boxes-row choice-cols-2" role="radiogroup" aria-label="Status do Esqueleto">
+            <label class="choice-box ${doc.status !== 'publicado' ? 'selected' : ''}">
+              <input type="checkbox" class="chk-doc-status-final" value="rascunho" ${doc.status !== 'publicado' ? 'checked' : ''} />
+              <span>Rascunho (TI e Coordenação)</span>
+            </label>
+            <label class="choice-box ${doc.status === 'publicado' ? 'selected' : ''}">
+              <input type="checkbox" class="chk-doc-status-final" value="publicado" ${doc.status === 'publicado' ? 'checked' : ''} />
+              <span>Publicado (Professores)</span>
+            </label>
+          </div>
         </div>
 
         <div class="stack-form" style="gap:8px;margin-top:12px;">
@@ -1193,18 +1197,29 @@ export function renderSkeletonEditorView(
             Imprimir / Salvar PDF Completo
           </button>
           <div class="step-footer-pair">
-            <button type="button" class="btn btn-outline btn-sm" id="btn-edit-p1-again">Pág. 1</button>
-            <button type="button" class="btn btn-outline btn-sm" id="btn-edit-p2-again">Pág. 2</button>
+            <button type="button" class="btn btn-outline btn-sm" id="btn-edit-p1-again">Calendário</button>
+            <button type="button" class="btn btn-outline btn-sm" id="btn-edit-p2-again">Datas das Avaliações</button>
           </div>
           <button type="button" class="btn btn-outline btn-sm btn-block" id="btn-edit-p3-again">
-            Editar Disciplinas (Pág. 3+)
+            Disciplinas
           </button>
         </div>
       </section>
     `;
   }
 
+  let lastRenderedStep = null;
+
   function renderFull() {
+    const sameStep = lastRenderedStep === activeStep;
+    const prevSidebarScroll = sameStep
+      ? container.querySelector('.editor-sidebar')?.scrollTop || 0
+      : 0;
+    const prevPreviewScroll = sameStep
+      ? container.querySelector('.editor-preview-pane')?.scrollTop || 0
+      : 0;
+    lastRenderedStep = activeStep;
+
     container.innerHTML = `
       <div class="editor-topbar no-print">
         <div class="editor-topbar-left">
@@ -1213,19 +1228,19 @@ export function renderSkeletonEditorView(
           </button>
           <div class="editor-stepper" role="tablist">
             <button type="button" class="step-pill ${activeStep === 'page1' ? 'active' : ''}" data-step="page1">
-              <span class="step-num">1</span> Pág. 1 (Calendários)
+              <span class="step-num">1</span> Calendário
             </button>
             <span class="step-arrow">→</span>
             <button type="button" class="step-pill ${activeStep === 'page2' ? 'active' : ''}" data-step="page2">
-              <span class="step-num">2</span> Pág. 2 (AV.2/REC.)
+              <span class="step-num">2</span> Datas das Avaliações
             </button>
             <span class="step-arrow">→</span>
             <button type="button" class="step-pill ${activeStep === 'page3' ? 'active' : ''}" data-step="page3">
-              <span class="step-num">3</span> Disciplinas (Pág. 3+)
+              <span class="step-num">3</span> Disciplinas
             </button>
             <span class="step-arrow">→</span>
             <button type="button" class="step-pill ${activeStep === 'all' ? 'active' : ''}" data-step="all">
-              <span class="step-num">4</span> Completo (PDF)
+              <span class="step-num">4</span> Visualizar
             </button>
           </div>
         </div>
@@ -1282,6 +1297,13 @@ export function renderSkeletonEditorView(
     if (activeStep === 'page2') bindPage2Events();
     if (activeStep === 'page3') bindPage3Events();
     if (activeStep === 'all') bindFullDocEvents();
+
+    if (sameStep) {
+      const sb = container.querySelector('.editor-sidebar');
+      const pp = container.querySelector('.editor-preview-pane');
+      if (sb) sb.scrollTop = prevSidebarScroll;
+      if (pp) pp.scrollTop = prevPreviewScroll;
+    }
   }
 
   function bindTopbarEvents() {
@@ -1340,24 +1362,12 @@ export function renderSkeletonEditorView(
       ensureOnlineHolidaysForDisplayedYears(false);
     });
 
-    container.querySelector('#field-bimester').addEventListener('change', (e) => {
-      doc.bimester = Number(e.target.value) || 1;
-      doc.months = getDefaultMonthsForBimester(doc.year, doc.bimester);
-      renderFull();
-    });
-
-    container.querySelector('#btn-apply-bimester-months').addEventListener('click', () => {
-      doc.months = getDefaultMonthsForBimester(doc.year, doc.bimester);
-      renderFull();
-      showToast(`Meses atualizados para o ${doc.bimester}º Bimestre/${doc.year}.`, 'info');
-    });
-
-    container.querySelector('#btn-fill-sample-dates').addEventListener('click', () => {
-      doc.months = getDefaultMonthsForBimester(doc.year, doc.bimester);
-      doc.dates = getDefaultDatesForBimester(doc.year, doc.bimester);
-      doc.manualOverrides = {};
-      renderFull();
-      showToast(`Datas de exemplo preenchidas para o ${doc.bimester}º Bimestre/${doc.year}.`, 'info');
+    container.querySelectorAll('.chk-bimester').forEach((chk) => {
+      chk.addEventListener('change', () => {
+        doc.bimester = Number(chk.value) || 1;
+        doc.months = getDefaultMonthsForBimester(doc.year, doc.bimester);
+        renderFull();
+      });
     });
 
     function applyClassBuilder() {
@@ -1366,8 +1376,6 @@ export function renderSkeletonEditorView(
         (c) => c.value
       );
       if (!prefix) return;
-      const seg = getSegmentForPrefix(prefix);
-      if (seg) doc.segment = seg;
       doc.classCode = buildGroupedClassCode(prefix, turnos.length ? turnos : ['MA']);
       renderFull();
     }
@@ -1378,19 +1386,15 @@ export function renderSkeletonEditorView(
     });
 
     container.querySelector('#field-segment-preset').addEventListener('change', (e) => {
-      if (e.target.value === '__custom__') {
-        doc.segment = '';
-        renderFull();
-        container.querySelector('#field-segment-custom')?.focus();
-      } else {
-        doc.segment = e.target.value;
-        renderFull();
+      doc.segment = e.target.value;
+      const validGrades = getGradesForSegment(doc.segment);
+      const parsed = parseGroupedClassCode(doc.classCode);
+      const stillValid = validGrades.some((g) => g.prefix === parsed.prefix);
+      if (!stillValid && validGrades.length > 0) {
+        const turnos = parsed.turnos.length > 0 ? parsed.turnos : ['MA'];
+        doc.classCode = buildGroupedClassCode(validGrades[0].prefix, turnos);
       }
-    });
-
-    container.querySelector('#field-segment-custom')?.addEventListener('input', (e) => {
-      doc.segment = e.target.value.toUpperCase();
-      updatePreviewOnly();
+      renderFull();
     });
 
     container.querySelector('#field-class-code').addEventListener('input', (e) => {
@@ -1398,8 +1402,11 @@ export function renderSkeletonEditorView(
       updatePreviewOnly();
     });
 
-    container.querySelector('#field-status').addEventListener('change', (e) => {
-      doc.status = e.target.value;
+    container.querySelectorAll('.chk-doc-status').forEach((chk) => {
+      chk.addEventListener('change', () => {
+        doc.status = chk.value;
+        renderFull();
+      });
     });
 
     container.querySelector('#btn-add-month')?.addEventListener('click', () => {
@@ -1868,8 +1875,11 @@ export function renderSkeletonEditorView(
       });
     });
 
-    container.querySelector('#field-status-final')?.addEventListener('change', (e) => {
-      doc.status = e.target.value;
+    container.querySelectorAll('.chk-doc-status-final').forEach((chk) => {
+      chk.addEventListener('change', () => {
+        doc.status = chk.value;
+        renderFull();
+      });
     });
 
     container.querySelector('#btn-save-and-publish')?.addEventListener('click', async () => {

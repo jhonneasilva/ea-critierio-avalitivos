@@ -2824,3 +2824,52 @@ body {
     grid-template-columns: 1fr;
   }
 }
+
+/* --- CAIXAS DE SELEÇÃO (BIMESTRE & STATUS DO ESQUELETO) --- */
+.choice-boxes-row {
+  display: grid;
+  gap: 8px;
+}
+
+.choice-cols-4 {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.choice-cols-2 {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.choice-box {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: #ffffff;
+  border: 1.5px solid #cbd7ea;
+  border-radius: 8px;
+  padding: 7px 9px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #364966;
+  cursor: pointer;
+  transition: all 0.14s ease;
+  user-select: none;
+}
+
+.choice-box:hover {
+  border-color: var(--navy-800);
+  background: #f5f9ff;
+}
+
+.choice-box.selected {
+  border-color: var(--navy-900);
+  background: #e8f1ff;
+  color: var(--navy-900);
+}
+
+.choice-box input[type='checkbox'] {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: var(--navy-900);
+  flex-shrink: 0;
+}
