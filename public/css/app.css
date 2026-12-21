@@ -2994,3 +2994,10 @@ body {
   font-size: 13px;
   flex-wrap: wrap;
 }
+
+.hub-brand-logo-img {
+  height: 36px;
+  width: auto;
+  display: block;
+  object-fit: contain;
+}

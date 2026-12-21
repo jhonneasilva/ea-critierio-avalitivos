@@ -134,11 +134,11 @@ function renderShell() {
       <header class="hub-topbar no-print">
         <div class="hub-topbar-left">
           <div class="hub-brand">
-            <svg class="hub-brand-icon" width="28" height="28" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-              <path d="M16 2L28 9V23L16 30L4 23V9L16 2Z" stroke="#1A8CFF" stroke-width="2.4" fill="rgba(26,140,255,0.12)"/>
-              <path d="M11 10V22M21 10V22M11 16H21" stroke="#3699FF" stroke-width="2.4" stroke-linecap="round"/>
-            </svg>
-            <span class="hub-brand-text">HUB Educacional</span>
+            <img
+              src="/assets/logo-educacao-adventista.png"
+              alt="Educação Adventista"
+              class="hub-brand-logo-img"
+            />
           </div>
 
           <nav class="hub-nav">

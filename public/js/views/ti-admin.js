@@ -276,7 +276,7 @@ export function renderAdminView(
   let holidayYear = new Date().getFullYear();
   let holidayData = null;
   let loadingHolidays = false;
-  let auxAsgGrade = 'EFUND01';
+  let auxAsgGrades = ['EFUND01'];
 
   async function loadHealth() {
     try {
@@ -1540,7 +1540,7 @@ export function renderAdminView(
     });
 
     container.querySelector('#btn-add-assignment')?.addEventListener('click', () => {
-      auxAsgGrade = 'EFUND01';
+      auxAsgGrades = ['EFUND01'];
       activeModal = 'add-assignment';
       render();
     });
@@ -1619,16 +1619,19 @@ export function renderAdminView(
         ? GRADE_CATALOG.filter((g) => /^EFUND0[1-5]$/.test(g.prefix))
         : GRADE_CATALOG;
 
-      if (!availableGrades.some((g) => g.prefix === auxAsgGrade)) {
-        auxAsgGrade = availableGrades[0]?.prefix || 'EFUND01';
+      const validPrefixes = new Set(availableGrades.map((g) => g.prefix));
+      auxAsgGrades = auxAsgGrades.filter((p) => validPrefixes.has(p));
+      if (auxAsgGrades.length === 0 && availableGrades.length > 0) {
+        auxAsgGrades = [availableGrades[0].prefix];
       }
 
-      const isFund1Grade = /^EFUND0[1-5]$/.test(auxAsgGrade);
-      const isEmedGrade = /^EMED0[1-3]$/.test(auxAsgGrade);
+      const allOnlyFund1 =
+        auxAsgGrades.length > 0 && auxAsgGrades.every((p) => /^EFUND0[1-5]$/.test(p));
+      const hasEmed = auxAsgGrades.some((p) => /^EMED0[1-3]$/.test(p));
 
-      const specialistSubjectPool = isFund1Grade
+      const specialistSubjectPool = allOnlyFund1
         ? SPECIALIST_ONLY_FUND1
-        : isEmedGrade
+        : hasEmed
           ? ALL_SUBJECT_SUGGESTIONS
           : FUNDAMENTAL_SUBJECT_SUGGESTIONS;
 
@@ -1636,24 +1639,44 @@ export function renderAdminView(
         <div class="modal-backdrop" id="aux-modal-bg">
           <div class="modal-card modal-card-wide">
             <div class="modal-header">
-              <h3>Vincular Turma e Disciplina (${editAssignmentYear})</h3>
+              <h3>Vincular Turma(s) e Disciplina (${editAssignmentYear})</h3>
               <button type="button" class="btn-icon-remove" data-close-aux>&times;</button>
             </div>
             <form id="form-aux-asg" class="stack-form">
               <div class="form-group">
-                <label>Série ${isRegente ? '(Regente: somente 1º ao 5º Ano — EFUND01 a EFUND05)' : '(Padrão EFUND01..EFUND09 e EMED01..EMED03)'}</label>
-                <select id="aux-asg-grade" class="hub-select">
+                <div class="panel-heading-row" style="margin-bottom:6px;">
+                  <label style="margin:0;">
+                    Séries (marque uma ou várias)
+                    ${isRegente ? ' — Regente: 1º ao 5º Ano' : ''}
+                  </label>
+                  <div class="header-actions-group">
+                    <button type="button" class="btn btn-outline btn-xs" data-quick-grades="fund1">1º–5º</button>
+                    ${
+                      !isRegente
+                        ? `
+                      <button type="button" class="btn btn-outline btn-xs" data-quick-grades="fund2">6º–9º</button>
+                      <button type="button" class="btn btn-outline btn-xs" data-quick-grades="emed">Ens. Médio</button>
+                    `
+                        : ''
+                    }
+                  </div>
+                </div>
+                <div class="subject-picker-grid">
                   ${availableGrades
                     .map(
-                      (g) =>
-                        `<option value="${g.prefix}" ${auxAsgGrade === g.prefix ? 'selected' : ''}>${escapeHtml(g.label)} — ${g.prefix}</option>`
+                      (g) => `
+                    <label class="subject-check-pill">
+                      <input type="checkbox" class="chk-aux-grade" value="${g.prefix}" ${auxAsgGrades.includes(g.prefix) ? 'checked' : ''} />
+                      <span>${escapeHtml(g.label)} (${g.prefix})</span>
+                    </label>
+                  `
                     )
                     .join('')}
-                </select>
+                </div>
               </div>
 
               <div class="form-group">
-                <label>Turnos / Turmas (marque uma ou mais)</label>
+                <label>Turnos / Turmas (marque um ou mais)</label>
                 <div class="turno-checks-row">
                   ${TURNO_CODES.map(
                     (t, idx) => `
@@ -1677,7 +1700,7 @@ export function renderAdminView(
                 <div class="form-group">
                   <label>
                     Disciplina(s) do Especialista
-                    ${isFund1Grade ? ' <span class="muted-small">(1º ao 5º: somente Arte, Educação Física ou Língua Inglesa)</span>' : ''}
+                    ${allOnlyFund1 ? ' <span class="muted-small">(1º ao 5º: somente Arte, Educação Física ou Língua Inglesa)</span>' : ''}
                   </label>
                   <div class="subject-picker-grid">
                     ${specialistSubjectPool
@@ -1942,14 +1965,38 @@ export function renderAdminView(
     }
 
     if (activeModal === 'add-assignment') {
-      container.querySelector('#aux-asg-grade')?.addEventListener('change', (e) => {
-        auxAsgGrade = e.target.value;
-        render();
+      container.querySelectorAll('.chk-aux-grade').forEach((chk) => {
+        chk.addEventListener('change', () => {
+          auxAsgGrades = [...container.querySelectorAll('.chk-aux-grade:checked')].map(
+            (c) => c.value
+          );
+          render();
+        });
+      });
+
+      container.querySelectorAll('[data-quick-grades]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const group = btn.dataset.quickGrades;
+          const picks =
+            group === 'fund1'
+              ? ['EFUND01', 'EFUND02', 'EFUND03', 'EFUND04', 'EFUND05']
+              : group === 'fund2'
+                ? ['EFUND06', 'EFUND07', 'EFUND08', 'EFUND09']
+                : ['EMED01', 'EMED02', 'EMED03'];
+          auxAsgGrades = picks;
+          render();
+        });
       });
 
       container.querySelector('#form-aux-asg')?.addEventListener('submit', async (e) => {
         e.preventDefault();
-        const prefix = container.querySelector('#aux-asg-grade').value;
+        const prefixes = [...container.querySelectorAll('.chk-aux-grade:checked')].map(
+          (c) => c.value
+        );
+        if (prefixes.length === 0) {
+          showToast('Marque pelo menos uma série.', 'error');
+          return;
+        }
         const turnos = [...container.querySelectorAll('.chk-aux-turno:checked')].map((c) => c.value);
         if (turnos.length === 0) {
           showToast('Marque pelo menos um turno (MA, MB, TA ou TB).', 'error');
@@ -1965,25 +2012,27 @@ export function renderAdminView(
           return;
         }
 
-        for (const t of turnos) {
-          const code = `${prefix}${t}`;
-          for (const subj of subjs) {
-            const exists = editDraft.assignments.some(
-              (a) =>
-                Number(a.year) === Number(editAssignmentYear) &&
-                a.classCode === code &&
-                a.subject === subj
-            );
-            if (!exists) {
-              editDraft.assignments.push({
-                id: createLocalId('asg'),
-                year: Number(editAssignmentYear),
-                unit: editDraft.entity || defaultEntity,
-                level: levelFromClassCode(code),
-                classCode: code,
-                subject: subj,
-                active: true,
-              });
+        for (const prefix of prefixes) {
+          for (const t of turnos) {
+            const code = `${prefix}${t}`;
+            for (const subj of subjs) {
+              const exists = editDraft.assignments.some(
+                (a) =>
+                  Number(a.year) === Number(editAssignmentYear) &&
+                  a.classCode === code &&
+                  a.subject === subj
+              );
+              if (!exists) {
+                editDraft.assignments.push({
+                  id: createLocalId('asg'),
+                  year: Number(editAssignmentYear),
+                  unit: editDraft.entity || defaultEntity,
+                  level: levelFromClassCode(code),
+                  classCode: code,
+                  subject: subj,
+                  active: true,
+                });
+              }
             }
           }
         }
