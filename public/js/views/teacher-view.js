@@ -1,10 +1,8 @@
 import { api } from '../api.js';
 import {
   escapeHtml,
-  renderPage1Html,
   renderPage2Html,
   renderSubjectPageHtml,
-  renderFullDocumentHtml,
 } from '../document-renderer.js';
 import {
   ensurePage2,
@@ -22,7 +20,7 @@ export function renderTeacherView(
   { user, documents, settings, onOpenChangePass, onDocumentUpdated, showToast }
 ) {
   let selectedId = documents[0]?.id || null;
-  let activeView = 'av1'; // 'av1' | 'criteria' | 'page1' | 'full'
+  let activeView = 'av1'; // 'av1' | 'criteria' | 'full'
   let previewZoom = 0.78;
   let activeSubject = '';
   let draftEntries = [];
@@ -139,9 +137,7 @@ export function renderTeacherView(
 
     const previewDoc = buildPreviewDocWithDraft(doc);
 
-    if (activeView === 'page1') {
-      previewEl.innerHTML = renderPage1Html(previewDoc, settings, { interactive: false });
-    } else if (activeView === 'av1') {
+    if (activeView === 'av1') {
       previewEl.innerHTML = renderPage2Html(previewDoc, settings);
     } else if (activeView === 'criteria') {
       const sp = (previewDoc.subjectPages || []).find(
@@ -151,7 +147,12 @@ export function renderTeacherView(
         ? renderSubjectPageHtml(previewDoc, sp, settings)
         : `<div class="empty-state"><h3>Nenhuma disciplina atribuída neste documento</h3><p>Aguarde a Coordenação adicionar sua disciplina ao esqueleto.</p></div>`;
     } else {
-      previewEl.innerHTML = renderFullDocumentHtml(previewDoc, settings, { interactive: false });
+      const myPages = getMySubjectPages(previewDoc);
+      previewEl.innerHTML = myPages.length
+        ? `<div class="pdf-pages-stack">${myPages
+            .map((sp) => renderSubjectPageHtml(previewDoc, sp, settings))
+            .join('')}</div>`
+        : `<div class="empty-state"><h3>Nenhuma disciplina atribuída neste documento</h3><p>Aguarde a Coordenação adicionar sua disciplina ao esqueleto.</p></div>`;
     }
 
     previewEl.querySelectorAll('.pdf-page-a4').forEach((sheet) => {
@@ -554,9 +555,6 @@ export function renderTeacherView(
               <button type="button" class="step-pill ${activeView === 'criteria' ? 'active' : ''}" data-tview="criteria">
                 2. Critérios (Minhas Matérias)
               </button>
-              <button type="button" class="step-pill ${activeView === 'page1' ? 'active' : ''}" data-tview="page1">
-                Pág. 1
-              </button>
               <button type="button" class="step-pill ${activeView === 'full' ? 'active' : ''}" data-tview="full">
                 Visualizar PDF
               </button>
@@ -575,9 +573,7 @@ export function renderTeacherView(
                       ? 'Pré-visualização ao vivo — Página 2 (Calendário Organizacional)'
                       : activeView === 'criteria'
                         ? `Pré-visualização ao vivo — ${escapeHtml(activeCriteriaSubject || 'Critérios da Disciplina')}`
-                        : activeView === 'page1'
-                          ? 'Página 1 — Calendários e Legenda oficial (Coordenação)'
-                          : 'Pré-visualização PDF — Pág. 1 + Pág. 2 + Somente suas disciplinas'
+                        : 'Pré-visualização PDF — Critérios das suas disciplinas'
                   }
                 </span>
                 <div class="zoom-group">
