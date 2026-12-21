@@ -63,6 +63,7 @@ export const api = {
   updateBranding: (payload) =>
     request('/api/settings/branding', { method: 'PUT', body: payload }),
 
+  listFiscalTeachers: () => request('/api/fiscal/teachers'),
   listUsers: () => request('/api/users'),
   createUser: (payload) => request('/api/users', { method: 'POST', body: payload }),
   updateUser: (id, payload) =>

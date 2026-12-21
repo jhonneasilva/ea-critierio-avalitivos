@@ -3001,3 +3001,170 @@ body {
   display: block;
   object-fit: contain;
 }
+
+/* =========================================================================
+   PAINEL FISCAL — AUXILIAR ADMINISTRATIVO
+   ========================================================================= */
+.fiscal-filters-bar {
+  display: grid;
+  grid-template-columns: 1.8fr 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.fiscal-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.fiscal-kpi-card {
+  background: #ffffff;
+  border: 1px solid #dbe4f0;
+  border-radius: 12px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.fiscal-kpi-card.fiscal-kpi-ok {
+  border-left: 4px solid #16a34a;
+}
+
+.fiscal-kpi-card.fiscal-kpi-warn {
+  border-left: 4px solid #d97706;
+}
+
+.fiscal-kpi-label {
+  font-size: 12px;
+  color: #64748b;
+  font-weight: 600;
+}
+
+.fiscal-kpi-value {
+  font-size: 24px;
+  color: #0f172a;
+  line-height: 1.1;
+}
+
+.fiscal-doc-card {
+  background: #ffffff;
+  border: 1px solid #dbe4f0;
+  border-radius: 12px;
+  padding: 16px 18px;
+  margin-bottom: 16px;
+}
+
+.fiscal-doc-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.fiscal-doc-title-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.fiscal-doc-title-row h3 {
+  margin: 0;
+  font-size: 16px;
+  color: #0f2957;
+}
+
+.fiscal-doc-sub {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: #475569;
+}
+
+.fiscal-doc-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.fiscal-table-wrap {
+  overflow-x: auto;
+}
+
+.fiscal-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.fiscal-table th {
+  text-align: left;
+  padding: 9px 10px;
+  background: #f1f5f9;
+  color: #334155;
+  font-weight: 700;
+  border-bottom: 1px solid #cbd5e1;
+}
+
+.fiscal-table td {
+  padding: 9px 10px;
+  border-bottom: 1px solid #e2e8f0;
+  color: #1e293b;
+}
+
+.fiscal-pill {
+  display: inline-block;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.fiscal-pill-ok {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.fiscal-pill-warn {
+  background: #fef3c7;
+  color: #b45309;
+}
+
+.fiscal-pill-danger {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.fiscal-muted {
+  color: #94a3b8;
+  font-style: italic;
+}
+
+.fiscal-text-ok {
+  color: #15803d;
+  font-weight: 600;
+}
+
+.fiscal-text-warn {
+  color: #b45309;
+  font-weight: 600;
+}
+
+.fiscal-empty-subjects {
+  margin: 0;
+  color: #64748b;
+  font-size: 13px;
+}
+
+@media (max-width: 900px) {
+  .fiscal-filters-bar {
+    grid-template-columns: 1fr;
+  }
+  .fiscal-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

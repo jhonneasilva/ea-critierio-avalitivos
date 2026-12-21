@@ -17,6 +17,7 @@ import {
 const ROLE_LABELS = {
   ti: 'Suporte TI',
   coordenacao: 'Coordenação',
+  auxiliar: 'Auxiliar Administrativo',
   professor: 'Professor',
 };
 
@@ -47,6 +48,7 @@ function levelFromClassCode(code) {
 function getUserFunctionSummaryLines(u) {
   if (u.role === 'ti') return ['Suporte TI / Administrador'];
   if (u.role === 'coordenacao') return ['Coordenação Pedagógica'];
+  if (u.role === 'auxiliar') return ['Auxiliar Administrativo'];
 
   const lines = [];
   if (Array.isArray(u.functions) && u.functions.length > 0) {
@@ -542,6 +544,7 @@ export function renderAdminView(
               <option value="all" ${filterRole === 'all' ? 'selected' : ''}>Todos os grupos</option>
               <option value="professor" ${filterRole === 'professor' ? 'selected' : ''}>Professor</option>
               <option value="coordenacao" ${filterRole === 'coordenacao' ? 'selected' : ''}>Coordenação</option>
+              <option value="auxiliar" ${filterRole === 'auxiliar' ? 'selected' : ''}>Auxiliar Administrativo</option>
               <option value="ti" ${filterRole === 'ti' ? 'selected' : ''}>Suporte TI</option>
             </select>
 
@@ -1108,6 +1111,7 @@ export function renderAdminView(
                   <select id="ed-role" class="hub-select" ${!isTI ? 'disabled' : ''}>
                     <option value="professor" ${u.role === 'professor' ? 'selected' : ''}>Professor</option>
                     <option value="coordenacao" ${u.role === 'coordenacao' ? 'selected' : ''}>Coordenação</option>
+                    <option value="auxiliar" ${u.role === 'auxiliar' ? 'selected' : ''}>Auxiliar Administrativo</option>
                     <option value="ti" ${u.role === 'ti' ? 'selected' : ''}>Suporte TI</option>
                   </select>
                 </div>
@@ -1573,6 +1577,8 @@ export function renderAdminView(
           ? [['Suporte TI - Administrador Geral|Administração', 'Suporte TI - Administrador Geral']]
           : editDraft?.role === 'coordenacao'
             ? [['Coordenação Pedagógica|Coordenação', 'Coordenação Pedagógica']]
+            : editDraft?.role === 'auxiliar'
+              ? [['Auxiliar Administrativo|Administração / Fiscalização', 'Auxiliar Administrativo']]
             : editDraft?.teacherType === 'especialista'
               ? [
                   ['Professor(a) Especialista - (Ensino Fundamental I)|Ensino Fundamental I', 'Professor(a) Especialista - (Ensino Fundamental I)'],

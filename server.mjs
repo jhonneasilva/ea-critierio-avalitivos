@@ -328,6 +328,18 @@ function buildDefaultFunctionsForUser(u, unitName = 'Colégio Adventista de Guar
       },
     ];
   }
+  if (u.role === 'auxiliar') {
+    return [
+      {
+        id: createId('fn'),
+        unit: unitName,
+        roleLabel: 'Auxiliar Administrativo',
+        level: 'Administração / Fiscalização',
+        active: true,
+        authorized: true,
+      },
+    ];
+  }
   const codes = expandClassCodes(u.classes || []);
   const levels = [...new Set(codes.map(shortLevelFromClassCode))];
   if (levels.length === 0) {
@@ -1056,7 +1068,7 @@ function canProfessorEditSubject(user, subjectName) {
  * - Professor Regente vê APENAS suas disciplinas de regência (sem Arte, Ed. Física e Inglês).
  */
 function filterDocumentForUser(doc, user) {
-  if (!doc || isManager(user)) return doc;
+  if (!doc || isManager(user) || user?.role === 'auxiliar') return doc;
   const copy = structuredClone(doc);
   copy.subjectPages = (copy.subjectPages || []).filter((sp) =>
     canProfessorEditSubject(user, sp.subject)
@@ -1365,6 +1377,24 @@ async function handleApi(req, res, urlObj) {
     return sendJson(res, 200, { ok: true, settings: db.settings });
   }
 
+  // --- FISCAL: LISTA SOMENTE LEITURA DE PROFESSORES (PARA AUXILIAR / GESTÃO) ---
+  if (pathname === '/api/fiscal/teachers' && method === 'GET') {
+    if (!['ti', 'coordenacao', 'auxiliar'].includes(currentUser.role)) {
+      return sendJson(res, 403, { error: 'Sem permissão para acessar painel fiscal.' });
+    }
+    const teachers = db.users
+      .filter((u) => u.role === 'professor' && u.active !== false)
+      .map((u) => ({
+        id: u.id,
+        name: u.name,
+        login: u.login,
+        teacherType: u.teacherType || 'regente',
+        classes: Array.isArray(u.classes) ? u.classes : [],
+        subjects: Array.isArray(u.subjects) ? u.subjects : [],
+      }));
+    return sendJson(res, 200, { teachers });
+  }
+
   // --- USERS ---
   if (pathname === '/api/users' && method === 'GET') {
     if (!isManager(currentUser)) {
@@ -1386,7 +1416,7 @@ async function handleApi(req, res, urlObj) {
     const lastName = String(body.lastName || '').trim();
     const name = String(body.name || `${firstName} ${lastName}`).trim();
     const login = normalizeLogin(body.login);
-    const role = ['ti', 'coordenacao', 'professor'].includes(body.role)
+    const role = ['ti', 'coordenacao', 'auxiliar', 'professor'].includes(body.role)
       ? body.role
       : 'professor';
     const teacherType = normalizeTeacherType(body.teacherType, role);
@@ -1482,7 +1512,7 @@ async function handleApi(req, res, urlObj) {
       const login = normalizeLogin(row.login);
       const name = String(row.name || '').trim() || login;
       const password = String(row.password || '').trim() || db.settings.defaultPassword;
-      const role = ['ti', 'coordenacao', 'professor'].includes(row.role)
+      const role = ['ti', 'coordenacao', 'auxiliar', 'professor'].includes(row.role)
         ? row.role
         : 'professor';
       let subjects = parseListField(row.subjects);
@@ -1697,7 +1727,7 @@ async function handleApi(req, res, urlObj) {
       }
       target.login = normalized;
     }
-    if (['ti', 'coordenacao', 'professor'].includes(body.role)) {
+    if (['ti', 'coordenacao', 'auxiliar', 'professor'].includes(body.role)) {
       if (target.id === currentUser.id && body.role !== 'ti') {
         return sendJson(res, 400, {
           error: 'Você não pode remover seu próprio perfil de Suporte TI.',

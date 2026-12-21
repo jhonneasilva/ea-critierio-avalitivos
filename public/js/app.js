@@ -8,10 +8,12 @@ import {
 } from './views/skeleton-editor.js';
 import { renderAdminView } from './views/ti-admin.js';
 import { renderTeacherView } from './views/teacher-view.js';
+import { renderAuxiliarView } from './views/auxiliar-view.js';
 
 const ROLE_NAMES = {
   ti: 'Suporte TI',
   coordenacao: 'Coordenação',
+  auxiliar: 'Auxiliar Administrativo',
   professor: 'Professor',
 };
 
@@ -154,7 +156,14 @@ function renderShell() {
                 <span>Usuários</span>
               </button>
             `
-                : `
+                : u.role === 'auxiliar'
+                  ? `
+              <button type="button" class="hub-nav-item active" data-nav="auxiliar">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/></svg>
+                <span>Painel & Documentos</span>
+              </button>
+            `
+                  : `
               <button type="button" class="hub-nav-item active" data-nav="teacher">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 4h-1V2h-2v2H8V2H6v2H5a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2V6a2 2 0 00-2-2zm0 16H5V10h14v10z"/></svg>
                 <span>Cronograma</span>
@@ -260,6 +269,20 @@ function renderShell() {
     return;
   }
 
+  if (u.role === 'auxiliar') {
+    renderAuxiliarView(outlet, {
+      user: u,
+      documents: state.documents,
+      settings: state.settings,
+      onRefresh: async () => {
+        await loadDocuments();
+        renderApp();
+      },
+      showToast,
+    });
+    return;
+  }
+
   if (state.route === 'editor') {
     renderSkeletonEditorView(outlet, {
       document: state.editingDoc,
@@ -331,9 +354,11 @@ function renderApp() {
           state.route =
             user.role === 'professor'
               ? 'teacher'
-              : user.role === 'ti'
-                ? 'admin'
-                : 'documents';
+              : user.role === 'auxiliar'
+                ? 'auxiliar'
+                : user.role === 'ti'
+                  ? 'admin'
+                  : 'documents';
           await loadDocuments();
         }
         renderApp();
@@ -348,7 +373,12 @@ function renderApp() {
       onPasswordChanged: async (user, settings) => {
         state.user = user;
         state.settings = settings || state.settings;
-        state.route = user.role === 'professor' ? 'teacher' : 'documents';
+        state.route =
+          user.role === 'professor'
+            ? 'teacher'
+            : user.role === 'auxiliar'
+              ? 'auxiliar'
+              : 'documents';
         await loadDocuments();
         renderApp();
       },
@@ -371,9 +401,11 @@ async function bootstrap() {
       state.route =
         state.user.role === 'professor'
           ? 'teacher'
-          : state.user.role === 'ti'
-            ? 'admin'
-            : 'documents';
+          : state.user.role === 'auxiliar'
+            ? 'auxiliar'
+            : state.user.role === 'ti'
+              ? 'admin'
+              : 'documents';
       await loadDocuments();
     }
   } catch {
