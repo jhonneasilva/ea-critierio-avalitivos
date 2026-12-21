@@ -36,6 +36,10 @@ export const api = {
     request('/api/auth/login', { method: 'POST', body: { login, password } }),
   logout: () => request('/api/auth/logout', { method: 'POST' }),
   me: () => request('/api/auth/me'),
+  impersonateUser: (id) =>
+    request(`/api/auth/impersonate/${encodeURIComponent(id)}`, { method: 'POST' }),
+  stopImpersonate: () =>
+    request('/api/auth/stop-impersonate', { method: 'POST' }),
   changePassword: (currentPassword, newPassword) =>
     request('/api/auth/change-password', {
       method: 'POST',

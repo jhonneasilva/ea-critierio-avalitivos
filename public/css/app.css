@@ -2980,3 +2980,17 @@ body {
   border-color: var(--navy-900);
   color: #ffffff;
 }
+
+/* --- BANNER MODO SUPORTE TI (ACESSO DIRETO COMO PROFESSOR) --- */
+.impersonate-banner {
+  background: #fff4de;
+  border-bottom: 2px solid #ffa800;
+  color: #5c3c00;
+  padding: 9px 26px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+  flex-wrap: wrap;
+}

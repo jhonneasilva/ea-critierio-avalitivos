@@ -720,14 +720,25 @@ export function renderAdminView(
                                 >
                                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
                                 </button>
-                                <button
-                                  type="button"
-                                  class="hub-icon-btn hub-icon-reset"
-                                  data-quick-reset="${escapeHtml(u.id)}"
-                                  title="Redefinir senha para a senha padrão (${escapeHtml(settings.defaultPassword || '')})"
-                                >
-                                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 012 2v14a2 2 0 01-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
-                                </button>
+                                ${
+                                  isTI
+                                    ? `<button
+                                         type="button"
+                                         class="hub-icon-btn hub-icon-reset"
+                                         data-impersonate="${escapeHtml(u.id)}"
+                                         title="Acessar sistema com o perfil deste usuário (sem senha)"
+                                       >
+                                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 012 2v14a2 2 0 01-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
+                                       </button>`
+                                    : `<button
+                                         type="button"
+                                         class="hub-icon-btn hub-icon-reset"
+                                         data-quick-reset="${escapeHtml(u.id)}"
+                                         title="Redefinir senha para a senha padrão (${escapeHtml(settings.defaultPassword || '')})"
+                                       >
+                                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 012 2v14a2 2 0 01-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
+                                       </button>`
+                                }
                               </div>
                             </td>
                           </tr>
@@ -956,6 +967,19 @@ export function renderAdminView(
       });
     });
 
+    container.querySelectorAll('[data-impersonate]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const u = users.find((x) => x.id === btn.dataset.impersonate);
+        if (!u) return;
+        try {
+          await api.impersonateUser(u.id);
+          window.dispatchEvent(new CustomEvent('cag-session-changed'));
+        } catch (err) {
+          showToast(err.message || 'Erro ao acessar como usuário.', 'error');
+        }
+      });
+    });
+
     container.querySelectorAll('[data-quick-reset]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         const u = users.find((x) => x.id === btn.dataset.quickReset);
@@ -1039,6 +1063,13 @@ export function renderAdminView(
                     : ''
                 }
                 <button type="button" class="hub-square-teal" id="btn-edit-refresh" title="Recarregar dados">↻</button>
+                ${
+                  isTI
+                    ? `<button type="button" class="hub-square-teal" id="btn-edit-impersonate" title="Acessar sistema com o perfil deste usuário (sem senha)">
+                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 012 2v14a2 2 0 01-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
+                       </button>`
+                    : ''
+                }
                 <button type="button" class="hub-square-teal" id="btn-edit-back-icon" title="Voltar para a listagem">←</button>
               </div>
             `
@@ -1108,7 +1139,7 @@ export function renderAdminView(
                     </span>
                     <input type="text" id="ed-login" class="hub-username-input" value="${escapeHtml(u.login || '')}" placeholder="nome.sobrenome" required ${!isTI ? 'disabled' : ''} />
                     <span class="hub-username-check">✓</span>
-                    <span class="hub-username-suffix">cag.org</span>
+                    <span class="hub-username-suffix">@eaportal.org</span>
                   </div>
                 </div>
               </div>
@@ -1378,6 +1409,15 @@ export function renderAdminView(
     container.querySelector('#btn-edit-refresh')?.addEventListener('click', async () => {
       await loadUsers();
       showToast('Dados atualizados.', 'info');
+    });
+
+    container.querySelector('#btn-edit-impersonate')?.addEventListener('click', async () => {
+      try {
+        await api.impersonateUser(u.id);
+        window.dispatchEvent(new CustomEvent('cag-session-changed'));
+      } catch (err) {
+        showToast(err.message || 'Erro ao acessar como usuário.', 'error');
+      }
     });
 
     container.querySelector('#btn-edit-force-change')?.addEventListener('click', async () => {

@@ -17,6 +17,7 @@ const ROLE_NAMES = {
 
 const state = {
   user: null,
+  impersonatedBy: null,
   settings: {},
   documents: [],
   route: 'documents', // 'documents' | 'editor' | 'admin' | 'teacher'
@@ -116,6 +117,7 @@ async function handleLogout() {
     // ignore
   }
   state.user = null;
+  state.impersonatedBy = null;
   state.documents = [];
   state.editingDoc = null;
   renderApp();
@@ -184,6 +186,22 @@ function renderShell() {
         </div>
       </header>
 
+      ${
+        state.impersonatedBy
+          ? `
+        <div class="impersonate-banner no-print">
+          <span>
+            <strong>Modo Suporte TI:</strong> visualizando como <strong>${escapeHtml(u.name)}</strong>
+            (<code>${escapeHtml(u.login)}@eaportal.org</code>)
+          </span>
+          <button type="button" class="btn btn-primary btn-xs" id="btn-stop-impersonate">
+            ← Voltar para Suporte TI (${escapeHtml(state.impersonatedBy.name)})
+          </button>
+        </div>
+      `
+          : ''
+      }
+
       <main class="app-main" id="view-outlet"></main>
 
       <footer class="hub-app-footer no-print">
@@ -199,6 +217,15 @@ function renderShell() {
 
   rootEl.querySelector('#btn-topbar-logout').addEventListener('click', handleLogout);
   rootEl.querySelector('#btn-topbar-pass').addEventListener('click', openChangeOwnPasswordModal);
+  rootEl.querySelector('#btn-stop-impersonate')?.addEventListener('click', async () => {
+    try {
+      await api.stopImpersonate();
+      await bootstrap();
+      showToast('Retornado ao perfil Suporte TI.', 'info');
+    } catch (err) {
+      showToast(err.message || 'Erro ao retornar para o TI.', 'error');
+    }
+  });
   rootEl.querySelector('#btn-scroll-top').addEventListener('click', () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   });
@@ -316,7 +343,7 @@ function renderApp() {
     return;
   }
 
-  if (state.user.mustChangePassword) {
+  if (state.user.mustChangePassword && !state.impersonatedBy) {
     renderForcePasswordChangeView(rootEl, state.user, {
       onPasswordChanged: async (user, settings) => {
         state.user = user;
@@ -338,8 +365,9 @@ async function bootstrap() {
   try {
     const me = await api.me();
     state.user = me.user;
+    state.impersonatedBy = me.impersonatedBy || null;
     state.settings = me.settings || {};
-    if (!state.user.mustChangePassword) {
+    if (!state.user.mustChangePassword || state.impersonatedBy) {
       state.route =
         state.user.role === 'professor'
           ? 'teacher'
@@ -350,8 +378,16 @@ async function bootstrap() {
     }
   } catch {
     state.user = null;
+    state.impersonatedBy = null;
   }
   renderApp();
 }
+
+window.addEventListener('cag-session-changed', async () => {
+  await bootstrap();
+  if (state.user) {
+    showToast(`Acessando agora como ${state.user.name}.`, 'info');
+  }
+});
 
 bootstrap();

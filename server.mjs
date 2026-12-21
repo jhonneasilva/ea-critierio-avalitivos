@@ -802,9 +802,9 @@ async function fetchHolidaysForYear(year, db, forceRefresh = false) {
 }
 
 // --- SESSÃO & AUTH ---
-function signSession(userId, secret) {
+function signSession(userId, secret, extra = {}) {
   const payload = Buffer.from(
-    JSON.stringify({ uid: userId, iat: Date.now() })
+    JSON.stringify({ uid: userId, iat: Date.now(), ...extra })
   ).toString('base64url');
   const sig = crypto
     .createHmac('sha256', secret)
@@ -843,13 +843,17 @@ function parseCookies(req) {
   return cookies;
 }
 
-function getAuthenticatedUser(req, db) {
+function getSessionContext(req, db) {
   const cookies = parseCookies(req);
   const token = cookies.cag_session;
   const data = verifySession(token, db.sessionSecret);
-  if (!data?.uid) return null;
-  const user = db.users.find((u) => u.id === data.uid && u.active);
-  return user || null;
+  if (!data?.uid) return { user: null, impersonatedBy: null };
+  const user = db.users.find((u) => u.id === data.uid && u.active) || null;
+  if (!user) return { user: null, impersonatedBy: null };
+  const impersonatedBy = data.impersonatedBy
+    ? db.users.find((u) => u.id === data.impersonatedBy && u.active && u.role === 'ti') || null
+    : null;
+  return { user, impersonatedBy };
 }
 
 function sanitizeUser(u) {
@@ -915,7 +919,10 @@ function readJsonBody(req, maxBytes = 8 * 1024 * 1024) {
 }
 
 function normalizeLogin(raw) {
-  return String(raw || '').trim().toLowerCase();
+  return String(raw || '')
+    .trim()
+    .toLowerCase()
+    .replace(/@eaportal\.org$/i, '');
 }
 
 function parseListField(val) {
@@ -1136,12 +1143,15 @@ async function handleApi(req, res, urlObj) {
     );
   }
 
-  const currentUser = getAuthenticatedUser(req, db);
+  const { user: currentUser, impersonatedBy } = getSessionContext(req, db);
 
   if (pathname === '/api/auth/me' && method === 'GET') {
     if (!currentUser) return sendJson(res, 401, { error: 'Não autenticado.' });
     return sendJson(res, 200, {
       user: sanitizeUser(currentUser),
+      impersonatedBy: impersonatedBy
+        ? { id: impersonatedBy.id, name: impersonatedBy.name, login: impersonatedBy.login }
+        : null,
       settings: {
         ...db.settings,
         defaultPassword: isManager(currentUser) ? db.settings.defaultPassword : undefined,
@@ -1151,6 +1161,48 @@ async function handleApi(req, res, urlObj) {
 
   if (!currentUser) {
     return sendJson(res, 401, { error: 'Sessão expirada ou não autenticado.' });
+  }
+
+  const impMatch = pathname.match(/^\/api\/auth\/impersonate\/([^/]+)$/);
+  if (impMatch && method === 'POST') {
+    const actor = impersonatedBy || currentUser;
+    if (actor.role !== 'ti') {
+      return sendJson(res, 403, {
+        error: 'Apenas o Suporte TI pode acessar com o perfil de outro usuário.',
+      });
+    }
+    const target = db.users.find((u) => u.id === impMatch[1]);
+    if (!target) return sendJson(res, 404, { error: 'Usuário não encontrado.' });
+    if (!target.active) {
+      return sendJson(res, 400, { error: 'Este usuário está desativado.' });
+    }
+
+    const token = signSession(target.id, db.sessionSecret, {
+      impersonatedBy: target.id === actor.id ? undefined : actor.id,
+    });
+    const isHttps = req.headers['x-forwarded-proto'] === 'https';
+    const cookie = `cag_session=${encodeURIComponent(token)}; HttpOnly; Path=/; SameSite=Lax${isHttps ? '; Secure' : ''}; Max-Age=${60 * 60 * 12}`;
+    return sendJson(
+      res,
+      200,
+      { user: sanitizeUser(target) },
+      { 'Set-Cookie': cookie }
+    );
+  }
+
+  if (pathname === '/api/auth/stop-impersonate' && method === 'POST') {
+    if (!impersonatedBy) {
+      return sendJson(res, 400, { error: 'Você não está em modo de acesso direto.' });
+    }
+    const token = signSession(impersonatedBy.id, db.sessionSecret);
+    const isHttps = req.headers['x-forwarded-proto'] === 'https';
+    const cookie = `cag_session=${encodeURIComponent(token)}; HttpOnly; Path=/; SameSite=Lax${isHttps ? '; Secure' : ''}; Max-Age=${60 * 60 * 12}`;
+    return sendJson(
+      res,
+      200,
+      { user: sanitizeUser(impersonatedBy) },
+      { 'Set-Cookie': cookie }
+    );
   }
 
   if (pathname === '/api/auth/change-password' && method === 'POST') {
@@ -1191,7 +1243,7 @@ async function handleApi(req, res, urlObj) {
     });
   }
 
-  if (currentUser.mustChangePassword) {
+  if (currentUser.mustChangePassword && !impersonatedBy) {
     return sendJson(res, 403, {
       error: 'É obrigatório alterar sua senha no primeiro acesso.',
       code: 'PASSWORD_CHANGE_REQUIRED',
