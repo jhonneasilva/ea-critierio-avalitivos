@@ -5,6 +5,7 @@ import { setOnlineHolidaysForYear } from '../holidays.js';
 import {
   REGENTE_ALL_SUBJECTS,
   SPECIALIST_ONLY_FUND1,
+  FUNDAMENTAL_SUBJECT_SUGGESTIONS,
   ALL_SUBJECT_SUGGESTIONS,
 } from '../page2-model.js';
 import {
@@ -275,6 +276,7 @@ export function renderAdminView(
   let holidayYear = new Date().getFullYear();
   let holidayData = null;
   let loadingHolidays = false;
+  let auxAsgGrade = 'EFUND01';
 
   async function loadHealth() {
     try {
@@ -474,7 +476,7 @@ export function renderAdminView(
     if (filterTeacherType !== 'all') {
       activeChips.push({
         key: 'teacherType',
-        label: filterTeacherType === 'regente' ? 'Regente (1º ao 5º)' : 'Especialista',
+        label: filterTeacherType === 'regente' ? 'Regente' : 'Especialista',
       });
     }
     if (filterPassStatus !== 'all') {
@@ -545,7 +547,7 @@ export function renderAdminView(
 
             <select id="f-teacher-type" class="hub-select">
               <option value="all" ${filterTeacherType === 'all' ? 'selected' : ''}>Todos (Regente / Especialista)</option>
-              <option value="regente" ${filterTeacherType === 'regente' ? 'selected' : ''}>Regente (1º ao 5º)</option>
+              <option value="regente" ${filterTeacherType === 'regente' ? 'selected' : ''}>Regente</option>
               <option value="especialista" ${filterTeacherType === 'especialista' ? 'selected' : ''}>Especialista</option>
             </select>
 
@@ -1113,7 +1115,7 @@ export function renderAdminView(
                 <div class="hub-field" id="ed-teacher-type-box" ${u.role !== 'professor' ? 'style="visibility:hidden;"' : ''}>
                   <label class="hub-field-label">Tipo Docente*</label>
                   <select id="ed-teacher-type" class="hub-select" ${!isTI ? 'disabled' : ''}>
-                    <option value="regente" ${u.teacherType !== 'especialista' ? 'selected' : ''}>Regente (1º ao 5º)</option>
+                    <option value="regente" ${u.teacherType !== 'especialista' ? 'selected' : ''}>Regente</option>
                     <option value="especialista" ${u.teacherType === 'especialista' ? 'selected' : ''}>Especialista</option>
                   </select>
                 </div>
@@ -1538,6 +1540,7 @@ export function renderAdminView(
     });
 
     container.querySelector('#btn-add-assignment')?.addEventListener('click', () => {
+      auxAsgGrade = 'EFUND01';
       activeModal = 'add-assignment';
       render();
     });
@@ -1565,6 +1568,21 @@ export function renderAdminView(
     if (!activeModal) return '';
 
     if (activeModal === 'add-function') {
+      const fnOptions =
+        editDraft?.role === 'ti'
+          ? [['Suporte TI - Administrador Geral|Administração', 'Suporte TI - Administrador Geral']]
+          : editDraft?.role === 'coordenacao'
+            ? [['Coordenação Pedagógica|Coordenação', 'Coordenação Pedagógica']]
+            : editDraft?.teacherType === 'especialista'
+              ? [
+                  ['Professor(a) Especialista - (Ensino Fundamental I)|Ensino Fundamental I', 'Professor(a) Especialista - (Ensino Fundamental I)'],
+                  ['Professor(a) Especialista - (Ensino Fundamental II)|Ensino Fundamental II', 'Professor(a) Especialista - (Ensino Fundamental II)'],
+                  ['Professor(a) Especialista - (Ensino Médio)|Ensino Médio', 'Professor(a) Especialista - (Ensino Médio)'],
+                ]
+              : [
+                  ['Professor(a) Regente - (Ensino Fundamental I)|Ensino Fundamental I', 'Professor(a) Regente - (Ensino Fundamental I)'],
+                ];
+
       return `
         <div class="modal-backdrop" id="aux-modal-bg">
           <div class="modal-card">
@@ -1579,14 +1597,10 @@ export function renderAdminView(
               </div>
               <div class="form-group">
                 <label>Função / Nível</label>
-                <select id="aux-fn-preset">
-                  <option value="Professor(a) Regente - (Ensino Fundamental I)|Ensino Fundamental I">Professor(a) Regente - (Ensino Fundamental I)</option>
-                  <option value="Professor(a) Especialista - (Ensino Fundamental I)|Ensino Fundamental I">Professor(a) Especialista - (Ensino Fundamental I)</option>
-                  <option value="Professor(a) Especialista - (Ensino Fundamental II)|Ensino Fundamental II">Professor(a) Especialista - (Ensino Fundamental II)</option>
-                  <option value="Professor(a) Especialista - (Ensino Médio)|Ensino Médio">Professor(a) Especialista - (Ensino Médio)</option>
-                  <option value="Professor(a) - (Educação Infantil)|Educação Infantil">Professor(a) - (Educação Infantil)</option>
-                  <option value="Coordenação Pedagógica|Coordenação">Coordenação Pedagógica</option>
-                  <option value="Suporte TI - Administrador Geral|Administração">Suporte TI - Administrador Geral</option>
+                <select id="aux-fn-preset" class="hub-select">
+                  ${fnOptions
+                    .map(([val, label]) => `<option value="${escapeHtml(val)}">${escapeHtml(label)}</option>`)
+                    .join('')}
                 </select>
               </div>
               <div class="form-actions-row">
@@ -1601,6 +1615,23 @@ export function renderAdminView(
 
     if (activeModal === 'add-assignment') {
       const isRegente = editDraft?.teacherType !== 'especialista';
+      const availableGrades = isRegente
+        ? GRADE_CATALOG.filter((g) => /^EFUND0[1-5]$/.test(g.prefix))
+        : GRADE_CATALOG;
+
+      if (!availableGrades.some((g) => g.prefix === auxAsgGrade)) {
+        auxAsgGrade = availableGrades[0]?.prefix || 'EFUND01';
+      }
+
+      const isFund1Grade = /^EFUND0[1-5]$/.test(auxAsgGrade);
+      const isEmedGrade = /^EMED0[1-3]$/.test(auxAsgGrade);
+
+      const specialistSubjectPool = isFund1Grade
+        ? SPECIALIST_ONLY_FUND1
+        : isEmedGrade
+          ? ALL_SUBJECT_SUGGESTIONS
+          : FUNDAMENTAL_SUBJECT_SUGGESTIONS;
+
       return `
         <div class="modal-backdrop" id="aux-modal-bg">
           <div class="modal-card modal-card-wide">
@@ -1610,11 +1641,14 @@ export function renderAdminView(
             </div>
             <form id="form-aux-asg" class="stack-form">
               <div class="form-group">
-                <label>Série (Padrão EFUND01..EFUND09 e EMED01..EMED03)</label>
+                <label>Série ${isRegente ? '(Regente: somente 1º ao 5º Ano — EFUND01 a EFUND05)' : '(Padrão EFUND01..EFUND09 e EMED01..EMED03)'}</label>
                 <select id="aux-asg-grade" class="hub-select">
-                  ${GRADE_CATALOG.map(
-                    (g) => `<option value="${g.prefix}">${escapeHtml(g.label)} — ${g.prefix}</option>`
-                  ).join('')}
+                  ${availableGrades
+                    .map(
+                      (g) =>
+                        `<option value="${g.prefix}" ${auxAsgGrade === g.prefix ? 'selected' : ''}>${escapeHtml(g.label)} — ${g.prefix}</option>`
+                    )
+                    .join('')}
                 </select>
               </div>
 
@@ -1641,16 +1675,21 @@ export function renderAdminView(
               `
                   : `
                 <div class="form-group">
-                  <label>Disciplina(s) do Especialista</label>
+                  <label>
+                    Disciplina(s) do Especialista
+                    ${isFund1Grade ? ' <span class="muted-small">(1º ao 5º: somente Arte, Educação Física ou Língua Inglesa)</span>' : ''}
+                  </label>
                   <div class="subject-picker-grid">
-                    ${ALL_SUBJECT_SUGGESTIONS.map(
-                      (s) => `
+                    ${specialistSubjectPool
+                      .map(
+                        (s) => `
                       <label class="subject-check-pill ${SPECIALIST_ONLY_FUND1.includes(s) ? 'pill-specialist' : ''}">
                         <input type="checkbox" class="chk-aux-subj" value="${escapeHtml(s)}" ${(editDraft?.subjects || []).includes(s) ? 'checked' : ''} />
                         <span>${escapeHtml(s)}</span>
                       </label>
                     `
-                    ).join('')}
+                      )
+                      .join('')}
                   </div>
                 </div>
               `
@@ -1903,6 +1942,11 @@ export function renderAdminView(
     }
 
     if (activeModal === 'add-assignment') {
+      container.querySelector('#aux-asg-grade')?.addEventListener('change', (e) => {
+        auxAsgGrade = e.target.value;
+        render();
+      });
+
       container.querySelector('#form-aux-asg')?.addEventListener('submit', async (e) => {
         e.preventDefault();
         const prefix = container.querySelector('#aux-asg-grade').value;
